@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Role;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Satu permohonan OPD atas satu versi layanan dinas.
+ */
+class ServiceRequest extends Model
+{
+    protected $guarded = [];
+
+    protected $casts = [
+        'submitted_at' => 'datetime', 'completed_at' => 'datetime',
+        'opd_id' => 'integer', 'user_id' => 'integer', 'service_id' => 'integer', 'service_version_id' => 'integer',
+    ];
+
+    public const STATUS_LABELS = [
+        'draft' => 'Draf',
+        'verifikasi' => 'Verifikasi berkas',
+        'perbaikan' => 'Perbaikan berkas',
+        'diproses' => 'Diproses tim',
+        'jeda' => 'Jeda: menunggu OPD membuka fase berikutnya',
+        'selesai' => 'Selesai',
+        'ditolak' => 'Ditolak',
+        'dibatalkan' => 'Dibatalkan',
+        'tidak_dilanjutkan' => 'Tidak dilanjutkan',
+    ];
+
+    /** tidak_dilanjutkan: fase sebelumnya selesai dengan hasil resmi, tetapi OPD tidak membuka fase berikutnya sampai batas waktu. */
+    public const CLOSED = ['selesai', 'ditolak', 'dibatalkan', 'tidak_dilanjutkan'];
+
+    public function service()
+    {
+        return $this->belongsTo(Service::class);
+    }
+
+    public function version()
+    {
+        return $this->belongsTo(ServiceVersion::class, 'service_version_id');
+    }
+
+    public function opd()
+    {
+        return $this->belongsTo(Opd::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function phases()
+    {
+        return $this->hasMany(RequestPhase::class)->orderBy('position');
+    }
+
+    public function stages()
+    {
+        return $this->hasMany(RequestStage::class)->orderBy('id');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(RequestItem::class);
+    }
+
+    public function cards()
+    {
+        return $this->hasMany(CardInstance::class)->orderBy('id');
+    }
+
+    public function attachments()
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
+    public function results()
+    {
+        return $this->hasMany(Result::class)->latest();
+    }
+
+    public function outputs()
+    {
+        return $this->hasMany(StageOutput::class)->orderBy('id');
+    }
+
+    public function activities()
+    {
+        return $this->hasMany(Activity::class)->orderByDesc('id');
+    }
+
+    public function inquiries()
+    {
+        return $this->hasMany(Inquiry::class)->latest();
+    }
+
+    /**
+     * Permohonan yang bolanya di OPD: berkas dikembalikan, masa jeda menunggu fase berikutnya dibuka, atau ada kartu
+     * permintaan yang belum dijawab. Dipakai angka "Menunggu OPD" di beranda dan filternya di daftar permohonan.
+     */
+    public static function scopeWaitingOpd($q)
+    {
+        return $q->whereNotIn('status', self::CLOSED)->where(fn ($w) => $w->whereIn('status', ['perbaikan', 'jeda'])
+            ->orWhereHas('cards', fn ($c) => $c->where('kind', 'request')->where('status', 'open')));
+    }
+
+    public function isClosed(): bool
+    {
+        return in_array($this->status, self::CLOSED, true);
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? $this->status;
+    }
+
+    /** Persentase tahap yang sudah selesai/dilewati. */
+    public function progress(): int
+    {
+        $stages = $this->relationLoaded('stages') ? $this->stages : $this->stages()->get();
+        $total = $stages->where('gap', false)->count();
+        if ($this->status === 'selesai') {
+            return 100;
+        }
+        // Tahap fase yang belum dibuka belum ada di tabel; perkirakan dari definisi.
+        $defined = collect($this->version?->definition['phases'] ?? [])->sum(fn ($p) => count($p['stages'] ?? []) + 2);
+        $total = max($total, $defined);
+        $done = $stages->where('gap', false)->whereIn('status', ['done', 'skipped'])->count();
+
+        return $total ? (int) round($done / $total * 100) : 0;
+    }
+
+    /** Permohonan yang boleh dilihat pengguna. */
+    public function scopeVisibleTo(Builder $q, User $user): Builder
+    {
+        // Pegawai: Tim Verifikasi melihat semua (pintu depan); anggota/koordinator tim hanya permohonan yang menyentuh timnya.
+        return match (true) {
+            $user->role === Role::Opd => $q->where('opd_id', $user->opd_id),
+            $user->role === Role::Pegawai && ! $user->isVerifier() => $q->where('status', '!=', 'draft')
+                ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $user->teamScopeIds() ?: [0])),
+            default => $q->where('status', '!=', 'draft'),
+        };
+    }
+}

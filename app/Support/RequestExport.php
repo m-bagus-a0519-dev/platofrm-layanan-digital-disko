@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\Role;
+use App\Models\Attachment;
+use App\Models\Result;
+use App\Models\ServiceRequest;
+use App\Models\User;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use ZipArchive;
+
+/**
+ * Ekspor satu permohonan menjadi satu ZIP: ringkasan.html (bisa dicetak ke PDF dari peramban), folder lampiran/
+ * berisi berkas OPD, dan folder hasil/ berisi hasil resmi. Isi mengikuti RequestPresenter::detail, jadi hak akses
+ * sama persis dengan halaman permohonan: OPD tidak menerima catatan internal, pertanyaan internal, atau catatan serah terima.
+ */
+class RequestExport
+{
+    /** @return string path ZIP sementara; pemanggil menghapusnya setelah dikirim. */
+    public static function build(ServiceRequest $r, User $u): string
+    {
+        $data = RequestPresenter::detail($r, $u);
+        // Isian rahasia tidak pernah ikut salinan unduhan, juga untuk penerima yang boleh melihatnya di layar.
+        $data['cards'] = collect($data['cards'])->map(fn ($c) => ['components' => collect($c['components'])
+            ->map(fn ($comp) => ! empty($comp['secret']) ? ['value' => null, 'hidden' => 'restricted'] + $comp : $comp)->all()] + $c)->all();
+        $isOpd = $u->role === Role::Opd;
+        $zipPath = tempnam(sys_get_temp_dir(), 'ekspor');
+        $zip = new ZipArchive;
+        $zip->open($zipPath, ZipArchive::OVERWRITE);
+
+        // Lampiran: nama berkas diberi nomor urut agar tidak bentrok dan urut sesuai kartu.
+        $files = [];
+        $atts = Attachment::where('service_request_id', $r->id)->orderBy('id')->get()->keyBy('id');
+        $n = 0;
+        foreach ($data['cards'] as $ci => $card) {
+            foreach ($card['components'] as $comp) {
+                if ($comp['type'] !== 'upload' || ! ($comp['value']['url'] ?? null)) {
+                    continue;
+                }
+                $id = (int) Str::afterLast($comp['value']['url'], '/');
+                $a = $atts[$id] ?? null;
+                if (! $a || ! Storage::exists($a->path)) {
+                    continue;
+                }
+                $name = sprintf('lampiran/%02d-%s', ++$n, self::safe($a->original_name));
+                $zip->addFromString($name, Storage::get($a->path));
+                $files["/lampiran/{$id}"] = $name;
+            }
+        }
+        $results = Result::where('service_request_id', $r->id)->whereNotNull('path')->get()->keyBy('id');
+        $n = 0;
+        foreach ($data['results'] as $res) {
+            $x = $results[$res['id']] ?? null;
+            if ($x && Storage::exists($x->path)) {
+                $name = sprintf('hasil/%02d-%s', ++$n, self::safe($x->original_name));
+                $zip->addFromString($name, Storage::get($x->path));
+                $files["/hasil/{$x->id}"] = $name;
+            }
+        }
+
+        $zip->addFromString('ringkasan.html', view('export.request', [
+            'd' => $data, 'files' => $files, 'isOpd' => $isOpd, 'by' => $u, 'at' => now(),
+            'portal' => Branding::data(), 'requestStatus' => $r->statusLabel(),
+            'stageLabels' => \App\Models\RequestStage::STATUS_LABELS,
+        ])->render());
+        $zip->close();
+
+        return $zipPath;
+    }
+
+    public static function filename(ServiceRequest $r): string
+    {
+        return Str::slug($r->ticket_no.' '.Str::limit($r->title, 40, '')).'.zip';
+    }
+
+    /** Nama berkas aman untuk ZIP: tanpa folder, tanpa karakter aneh. */
+    private static function safe(string $name): string
+    {
+        $ext = pathinfo($name, PATHINFO_EXTENSION);
+        $base = Str::slug(pathinfo($name, PATHINFO_FILENAME)) ?: 'berkas';
+
+        return $ext ? "{$base}.".Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $ext)) : $base;
+    }
+}

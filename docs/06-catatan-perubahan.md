@@ -1,0 +1,129 @@
+# Catatan perubahan
+
+Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
+
+## 2026-12-14 — Kartu "Pilih layanan" di beranda OPD
+
+**Di mana:** beranda OPD (`/beranda`), tepat di bawah header biru.
+
+- Kartu biru besar menyapa dengan nama instansi dan mengajak memilih layanan.
+- Layanan dikelompokkan menurut kategorinya dari data layanan (`category`). Kategori baru muncul otomatis, tanpa kode tambahan. Layanan tanpa kategori masuk "Lainnya".
+- Setiap nama layanan membuka formulir pengajuannya.
+- Daftar "Ajukan layanan" di sidebar kanan tidak diubah.
+
+**Berkas:** `components/dashboard/ServicePicker.tsx` (baru), `pages/Dashboard/Opd.tsx`. Tangkapan layar: `docs/screenshots/beranda-opd-pilih-layanan.jpg`.
+
+## 2026-12-14 — Empat jenis isian kartu baru dan penamaan ulang pilihan
+
+**Di mana:** editor paket (Kartu ke OPD), formulir pengajuan dan respons OPD, halaman permohonan, ekspor ZIP.
+
+### Jenis baru
+
+- **Tanggal** (`date`): input tanggal. Tampil di permohonan sebagai mis. *10 Des 2026*.
+- **Angka** (`number`): pengaturan opsional minimum, maksimum, dan satuan. Satuan tampil di samping kolom dan di tampilan jawaban (mis. *5 sistem*).
+- **Pilih beberapa** (`multi`): opsi ditulis dipisah koma seperti Pilih satu. Nilai disimpan sebagai daftar. Wajib berarti minimal satu dipilih.
+- **Tautan (URL)** (`url`): hanya http:// atau https://, maks. 2.000 karakter. Tampil sebagai tautan.
+- Semua jenis boleh punya **bantuan** (teks kecil di bawah kolom untuk OPD).
+
+### Perubahan lain
+
+- Jenis **Pilihan** (`choice`) sekarang bernama **Pilih satu**. Kuncinya tetap `choice`, sehingga data lama berjalan seperti biasa.
+- Pilihan "Boleh lebih dari satu" dari perubahan sebelumnya digantikan jenis **Pilih beberapa**. Kartu yang dibuat dengan opsi itu sebelum perubahan ini perlu diubah jenisnya di editor.
+- Validasi jawaban satu tempat: `App\Workflow\CardValueRules` dipakai pengajuan OPD (`SubmitServiceRequest`) dan respons kartu di tengah proses (`CardService::storeResponses`). Aturan lama hanya mengecek wajib-isi; sekarang setiap jenis diperiksa.
+- Validasi simpan paket menolak jenis tak dikenal, pilihan tanpa opsi, dan maksimum yang lebih kecil dari minimum.
+- Ekspor ZIP menampilkan tanggal dengan format Indonesia, angka dengan satuan, dan tautan.
+- Data contoh: kartu "Laporan insiden" (pengajuan INS) berisi tanggal, pilih beberapa, angka, dan tautan. Kartu "Data PSE" berisi rencana tanggal go-live dan perkiraan jumlah pengguna.
+- Basis data demo yang sudah ada tidak berubah. Untuk melihat contoh baru: `php artisan migrate:fresh --seed` (menghapus data lokal).
+
+### Tes
+
+- `tests/Feature/Workflow/CardValueRulesTest.php`: aturan per jenis.
+- `tests/Feature/Workflow/CardResponseTypesTest.php`: jalur respons (nilai sah dinormalisasi, nilai di luar aturan ditolak).
+- `tests/Feature/Workflow/SubmitCardValueTest.php`: jalur pengajuan lewat HTTP.
+- `tests/Feature/PackageComponentTest.php`: validasi simpan paket.
+- `tests/browser/tipe_kartu.py`: skenario peramban (lihat catatan di berkas itu).
+
+## 2026-12-14 — Ceklis ganda pada kartu dan progress bar permohonan baru
+
+### 1. Pilihan "boleh lebih dari satu"
+
+**Di mana:** Editor paket → tab "Kartu ke OPD" → tambah komponen "Pilihan", lalu centang "Boleh lebih dari satu". Tampil di permohonan sebagai kotak centang.
+
+Catatan: sebelumnya ada dua tombol terpisah ("Pilihan (satu)" dan "Pilihan (ceklis ganda)"). Keduanya digabung menjadi satu jenis "Pilihan" dengan opsi tersebut.
+
+- OPD bisa memilih lebih dari satu pilihan sekaligus, misalnya "Domain" dan "Data".
+- Pilihan diisi seperti pilihan satu: teks dipisah koma di kolom pilihan.
+- Nilai disimpan sebagai daftar dalam urutan definisi. Di tampilan yang sudah dikirim, pilihan tampil sebagai label kecil.
+- Pada isian wajib, OPD harus memilih minimal satu.
+- Server menolak pilihan yang tidak ada di definisi, dan menolak jenis komponen yang tidak dikenal saat paket disimpan.
+- Pilihan tanpa opsi "boleh lebih dari satu" tampil dan bekerja seperti sebelumnya.
+
+**Berkas:** `app/Workflow/CardService.php` (`checklistValue`, dipakai bila `choice` dengan `multiple`), `app/Http/Controllers/PackageController.php` (validasi jenis dan `multiple`), `resources/js/components/ui/check-group.tsx` (baru), `resources/js/components/CardFields.tsx`, `components/package/CardEditor.tsx`, `components/package/ComponentRow.tsx`, `components/package/preview.ts`, `lib/utils.ts`, `types.ts`.
+
+**Tes:** `tests/Feature/Workflow/ChecklistCardTest.php` (4 tes: tersimpan, wajib, pilihan asing ditolak, boleh kosong), `tests/Feature/PackageChecklistTest.php` (2 tes: opsi "boleh lebih dari satu" tersimpan, jenis tidak dikenal ditolak).
+
+### 2. Progress bar permohonan (pengganti rel fase)
+
+**Di mana:** halaman detail permohonan (`/permohonan/{id}`), di bagian atas.
+
+- Setiap tahap adalah satu titik. Posisinya mengikuti urutan alur: kolom per tingkat, dan fase berurutan dari kiri ke kanan.
+- Tahap paralel (tingkat yang sama) tampil bertumpuk, dengan penanda "paralel × n".
+- Titik berwarna sesuai status, dan titik yang sedang dikerjakan disorot.
+- Klik titik untuk melihat detail di bawahnya: deskripsi, tim, paket, waktu mulai dan selesai, catatan, serta tahap yang menunggu dan tahap yang dilanjutkan.
+- Saat dibuka, detail yang tampil adalah tahap yang sedang berjalan, atau yang terakhir selesai bila permohonan sudah ditutup.
+- Garis hijau berarti sumbernya sudah selesai, garis putus-putus berarti jalur otomatis.
+
+**Berkas:** `lib/track.ts` (model kolom, baris, dan garis dari definisi alur, tanpa penyimpanan), `components/request/track/ProgressTrack.tsx`, `TrackNodeDot.tsx`, `TrackEdges.tsx`, `TrackDetail.tsx`, `geometry.ts`. `components/request/PhaseRail.tsx` dihapus.
+
+**Batasan:** tampilan belum dicek lewat tes otomatis. Diperiksa dengan `npm run types`, `npm run build`, dan pemeriksaan manual di peramban (permohonan selesai, dalam proses, dan tahap paralel).
+
+### 3. Keterangan item pilihan OPD
+
+**Di mana:** Editor paket → tab "Item pilihan OPD".
+
+- Ditambahkan keterangan bahwa item hanya muncul saat OPD mengajukan permohonan, dan tidak tampil lagi di tahap berikutnya.
+
+### 4. Tes
+
+`php -d memory_limit=512M vendor/bin/phpunit`: 81 tes, semua lolos. Batas memori 128 MB dari PHP CLI membuat `BrandingTest` gagal membuat gambar uji, jadi perlu dinaikkan saat menjalankan tes.
+
+## 2026-12-14 — Pratinjau kartu lengkap di editor paket
+
+**Di mana:** Paket layanan tim → tab "Kartu ke OPD" → kolom pratinjau di sebelah kanan editor kartu.
+
+**Apa yang berubah**
+
+- Pratinjau sekarang memakai komponen yang sama dengan halaman permohonan (`CardBlock`), sehingga tampilannya sama dengan yang dilihat OPD dan tim lain.
+- Ada dua pilihan di atas pratinjau:
+  - **Lihat sebagai:** `OPD` atau `Tim lain`.
+  - **Kondisi:** `Belum diisi` atau `Sudah dikirim`. Kondisi "Sudah dikirim" menampilkan isian contoh per jenis komponen.
+- Di bawah pilihan ada baris "Muncul: …" (saat pengajuan, saat tahap mulai, manual, atau saat tahap selesai). Untuk kartu "Saat pengajuan" diberi keterangan bahwa OPD mengisinya di formulir pengajuan.
+- Pratinjau tidak bisa diklik atau diisi (`inert`), dan tidak mengirim apa pun.
+- Status pratinjau di-reset setiap kali kartu lain dipilih.
+
+**Yang tampil di setiap kondisi**
+
+| Kartu | Lihat sebagai | Belum diisi | Sudah dikirim |
+| --- | --- | --- | --- |
+| Permintaan | OPD | Judul, penjelasan, isian kosong dengan tanda `*` untuk wajib, tombol kirim | Isian contoh dalam tampilan baca saja, dengan tanggal kirim |
+| Permintaan | Tim lain | Judul, nama tim dan tahap, badge "Perlu diisi", tiap komponen bertulisan "Tidak diisi" | Badge "Sudah dikirim", isian contoh dalam tampilan baca saja |
+| Informasi | OPD dan tim lain | Judul, penjelasan, badge "Informasi", tanpa pesan | Juga menampilkan pesan contoh dan badge "Berhasil" |
+
+**Batasan**
+
+- Nama tahap ditulis "Nama tahap" karena editor paket tidak tahu tahap mana yang akan memakai paket itu.
+- Isian contoh dan pesan contoh hanya untuk pratinjau. Data permohonan sungguhan tidak diubah.
+- Tidak ada tes otomatis untuk sisi tampilan (proyek belum punya runner tes frontend). Verifikasi dilakukan dengan `npm run types` dan `npm run build`, keduanya hijau. Tampilan di peramban belum dicek manual.
+
+**Berkas yang berubah**
+
+- `resources/js/components/package/preview.ts` (baru): mengubah definisi kartu menjadi data `CardBlock`, termasuk isian contoh.
+- `resources/js/components/package/CardPreview.tsx`: dirombak menjadi pilihan tampilan dan kondisi di atas `CardBlock`.
+- `resources/js/components/package/CardsTab.tsx`: prop `color` diganti `team` (nama dan warna tim), dan pratinjau di-`key` menurut kartu yang dipilih.
+- `resources/js/pages/Packages/Edit.tsx`: mengirim `team={pkg.team}` ke `CardsTab`.
+- `AGENTS.md`: peta berkas diperbarui dengan `preview.ts`.
+
+
+## 15 Des — Penyederhanaan (S2)
+
+Menindaklanjuti evaluasi arsitektur: pembekuan fitur, editor diagram sebagai pusat, pemeriksaan hanya di server, enam fitur dibekukan di balik sakelar nonaktif, tindakan tahap dikelompokkan menjadi tombol utama + 3 menu, pengaturan lanjutan dilipat, label versi Draf/Aktif, "Perbarui dokumen". PHPUnit 156 OK; semua uji peramban LULUS.

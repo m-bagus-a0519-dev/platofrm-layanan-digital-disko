@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Role;
+use App\Models\Announcement;
+use App\Models\Inquiry;
+use App\Models\RequestStage;
+use App\Models\Service;
+use App\Models\ServiceRequest;
+use App\Models\Team;
+use App\Models\User;
+use App\Support\RequestPresenter;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+/** Beranda per peran: portal OPD, atau antrean kerja/pemantauan untuk peran internal. */
+class DashboardController extends Controller
+{
+    public function __invoke(Request $request)
+    {
+        $u = $request->user();
+        $with = ['service', 'opd', 'phases', 'stages.team', 'version'];
+
+        if ($u->role === Role::Opd) {
+            $requests = ServiceRequest::visibleTo($u)->with($with)->latest('updated_at')->get();
+            $needAction = $requests->filter(fn ($r) => $r->cards()->where('kind', 'request')->where('status', 'open')->exists());
+
+            return Inertia::render('Dashboard/Opd', [
+                'stats' => [
+                    'active' => $requests->whereNotIn('status', ServiceRequest::CLOSED)->where('status', '!=', 'draft')->count(),
+                    'action' => $needAction->count(),
+                    'done' => $requests->where('status', 'selesai')->count(),
+                ],
+                // Keputusan UI/UX 16 Des: kartu "Menunggu Anda" menyebut siapa meminta apa, sejak kapan.
+                'needAction' => $needAction->take(5)->map(fn ($r) => RequestPresenter::summary($r) + [
+                    'asks' => $r->cards()->with('stage.team')->where('kind', 'request')->where('status', 'open')->get()
+                        ->map(fn ($c) => ['title' => $c->title, 'team' => $c->stage?->team?->name, 'since' => $c->created_at->toIso8601String()])->values(),
+                ])->values(),
+                'recent' => $requests->take(6)->map(fn ($r) => RequestPresenter::summary($r))->values(),
+                'announcements' => $this->opdAnnouncements($u),
+                'services' => Service::where('is_active', true)->whereNotNull('active_version_id')->get(['id', 'code', 'name', 'icon', 'category', 'description']),
+            ]);
+        }
+
+        $visible = ServiceRequest::visibleTo($u);
+        $myStages = RequestStage::with(['request.service', 'request.opd', 'team', 'assignee'])
+            ->whereHas('request', fn ($q) => $q->whereNotIn('status', ServiceRequest::CLOSED))
+            ->where(fn ($w) => self::myWork($w, $u));
+        $stageRow = fn (RequestStage $s) => [
+            'id' => $s->id, 'name' => $s->name, 'status' => $s->status, 'notice' => $s->notice, 'type' => $s->type,
+            'team' => $s->team->name, 'color' => $s->team->color,
+            'assignee' => $s->assignee?->name, 'mine' => $s->assignee_id === $u->id,
+            'request' => ['id' => $s->request->id, 'ticket_no' => $s->request->ticket_no, 'title' => $s->request->title, 'opd' => $s->request->opd->short ?: $s->request->opd->name, 'service' => $s->request->service->name],
+            'since' => ($s->started_at ?? $s->updated_at)->toIso8601String(),
+        ];
+
+        $teamLoad = Team::whereNull('parent_id')->where('kind', 'layanan')->get()->map(function ($t) {
+            $ids = array_merge([$t->id], $t->children()->pluck('id')->all());
+            $q = RequestStage::whereIn('team_id', $ids)->whereHas('request', fn ($r) => $r->whereNotIn('status', ServiceRequest::CLOSED));
+
+            return ['name' => $t->name, 'code' => $t->code, 'color' => $t->color,
+                // Tahap menunggu OPD bukan beban tim (Fitur baris 51).
+                'active' => (clone $q)->whereIn('status', ['ready', 'in_progress', 'review'])->count(),
+                'waiting' => (clone $q)->where('status', 'waiting')->count()];
+        });
+
+        $stalled = (clone $visible)->with($with)->whereNotIn('status', array_merge(ServiceRequest::CLOSED, ['draft']))
+            ->where('updated_at', '<', now()->subDays(config('workflow.stalled_days')))->limit(5)->get();
+
+        $inquiries = Inquiry::with(['request', 'sender', 'team'])->whereNull('answer')
+            ->when($u->role === Role::Pegawai, fn ($q) => $q->where(fn ($w) => $w->whereIn('team_id', $u->teamScopeIds() ?: [0])
+                ->when($u->isVerifier(), fn ($v) => $v->orWhereNull('team_id'))))
+            ->when(in_array($u->role, [Role::Pimpinan], true), fn ($q) => $q->where('from_user_id', $u->id))
+            ->latest()->limit(5)->get()->map(fn ($q) => [
+                'id' => $q->id, 'kind' => $q->kind, 'message' => $q->message, 'from' => $q->sender->name, 'team' => $q->team?->name,
+                'request' => ['id' => $q->request->id, 'ticket_no' => $q->request->ticket_no, 'title' => $q->request->title], 'created_at' => $q->created_at->toIso8601String(),
+            ]);
+
+        $counts = (clone $visible)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return Inertia::render('Dashboard/Internal', [
+            'stats' => [
+                // B-1: perbaikan berkas menunggu OPD, bukan antrean Tim Verifikasi.
+                'verifikasi' => (int) ($counts['verifikasi'] ?? 0),
+                'diproses' => (int) ($counts['diproses'] ?? 0),
+                'jeda' => ServiceRequest::scopeWaitingOpd(clone $visible)->count(),
+                'selesai' => (int) ($counts['selesai'] ?? 0),
+            ],
+            'queue' => (clone $myStages)->whereIn('status', ['ready', 'in_progress', 'review'])->orderByRaw("case status when 'review' then 0 when 'ready' then 1 else 2 end")->limit(12)->get()->map($stageRow),
+            // Tahap yang menunggu jawaban atau perbaikan OPD keluar dari antrean aktif; waktunya dihitung sebagai waktu OPD.
+            'waitingOpd' => (clone $myStages)->where('status', 'waiting_opd')->limit(8)->get()->map($stageRow),
+            'upcoming' => (clone $myStages)->where('status', 'waiting')->limit(6)->get()->map($stageRow),
+            'teamLoad' => $teamLoad,
+            'stalled' => $stalled->map(fn ($r) => RequestPresenter::summary($r))->values(),
+            'recent' => (clone $visible)->with($with)->latest('updated_at')->limit(6)->get()->map(fn ($r) => RequestPresenter::summary($r))->values(),
+            'inquiries' => $inquiries,
+            'coordination' => $this->coordination($u),
+            'stalledDays' => config('workflow.stalled_days'),
+        ]);
+    }
+
+    /** Tahap yang menjadi pekerjaan pengguna: verifikasi/konsolidasi bila anggota Tim Verifikasi, tahap tim di unit tempat ia anggota. */
+    public static function myWork($q, User $u)
+    {
+        $work = $u->workTeamIds();
+        if (! $work) {
+            return $q->whereRaw('1 = 0');
+        }
+
+        return $q->where(fn ($w) => $w->where('type', 'team')->whereIn('team_id', $work))
+            ->when($u->isVerifier(), fn ($w) => $w->orWhereIn('type', ['verification', 'consolidation']));
+    }
+
+    /**
+     * Pemantauan koordinator: per tim yang ia koordinasikan, permohonan berjalan yang menyentuh tim atau sub-timnya,
+     * dengan kemajuan tim dihitung otomatis dari tahap sub-tim (selesai/dilewati dibanding seluruh tahap tim itu).
+     */
+    private function coordination(User $u): array
+    {
+        if (! $u->isCoordinator()) {
+            return [];
+        }
+        $roots = Team::whereIn('id', $u->memberships()->where('role', 'koordinator')->pluck('team_id'))->with('children')->get();
+
+        return $roots->map(function (Team $t) {
+            $ids = array_merge([$t->id], $t->children->pluck('id')->all());
+            $stages = RequestStage::with(['request', 'team', 'assignee'])->whereIn('team_id', $ids)->where('type', 'team')
+                ->whereHas('request', fn ($r) => $r->whereNotIn('status', array_merge(ServiceRequest::CLOSED, ['draft'])))->get();
+            $requests = $stages->groupBy('service_request_id')->map(function ($ss) {
+                $relevant = $ss->reject(fn ($s) => $s->optional && $s->selected === false);
+                $done = $relevant->whereIn('status', ['done', 'skipped'])->count();
+                $r = $ss->first()->request;
+
+                return [
+                    'id' => $r->id, 'ticket_no' => $r->ticket_no, 'title' => $r->title,
+                    'done' => $done, 'total' => $relevant->count(),
+                    'stages' => $relevant->sortBy('id')->map(fn ($s) => [
+                        'name' => $s->name, 'team' => $s->team->name, 'status' => $s->status, 'assignee' => $s->assignee?->name,
+                    ])->values(),
+                ];
+            })->sortBy(fn ($x) => $x['total'] ? $x['done'] / $x['total'] : 1)->values();
+
+            return [
+                'id' => $t->id, 'name' => $t->name, 'color' => $t->color,
+                'subteams' => collect([$t])->concat($t->children)->map(fn ($x) => [
+                    'name' => $x->name,
+                    'active' => $stages->where('team_id', $x->id)->whereIn('status', ['ready', 'in_progress', 'waiting_opd', 'review'])->count(),
+                    'members' => $x->workers()->count(),
+                ])->filter(fn ($x) => $x['active'] > 0 || $x['members'] > 0)->values(),
+                'requests' => $requests->take(8),
+            ];
+        })->values()->all();
+    }
+
+    /** Pemberitahuan yang masih berlaku untuk OPD: yang meminta konfirmasi dan belum dikonfirmasi tampil lebih dulu. */
+    private function opdAnnouncements($u): array
+    {
+        return Announcement::visibleTo($u)->with(['team', 'opds' => fn ($q) => $q->where('opds.id', $u->opd_id)])
+            ->whereNull('cancelled_at')
+            ->where(fn ($w) => $w->whereNull('ends_on')->orWhere('ends_on', '>=', today()))
+            ->where('created_at', '>=', now()->subDays(60))
+            ->latest()->limit(10)->get()
+            ->map(fn (Announcement $a) => [
+                'id' => $a->id, 'title' => $a->title, 'sender' => $a->senderLabel(),
+                'kind' => $a->kind, 'kind_label' => Announcement::KINDS[$a->kind] ?? $a->kind,
+                'starts_on' => $a->starts_on?->toDateString(), 'ends_on' => $a->ends_on?->toDateString(),
+                'pending_ack' => $a->needs_ack && ! $a->opds->first()?->pivot->acknowledged_at,
+            ])
+            ->sortByDesc('pending_ack')->take(4)->values()->all();
+    }
+}

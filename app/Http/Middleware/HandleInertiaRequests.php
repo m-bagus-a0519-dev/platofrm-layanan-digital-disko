@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Http\Controllers\AuthController;
+use App\Models\FeatureSwitch;
+use App\Support\Access;
+use App\Support\Branding;
+use App\Support\Uploads;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+/** Data bersama untuk semua halaman React: identitas portal, pengguna, menu, notifikasi, sakelar aktif, pesan flash. */
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    public function share(Request $request): array
+    {
+        $u = $request->user();
+
+        return [
+            ...parent::share($request),
+            'app' => Branding::data() + ['demo' => (bool) config('portal.demo_login')],
+            'auth' => $u ? [
+                'user' => [
+                    'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'title' => $u->title,
+                    'role' => $u->role->value, 'role_label' => $u->role->label(),
+                    // Keanggotaan tim (Tahap A): satu orang bisa anggota beberapa tim dan koordinator tim lain.
+                    'teams' => $u->memberships()->with('team')->get()->map(fn ($m) => [
+                        'id' => $m->team->id, 'name' => $m->team->name, 'code' => $m->team->code, 'role' => $m->role,
+                    ])->values(),
+                    'can' => ['work' => $u->isWorker(), 'verify' => $u->isVerifier(), 'coordinate' => $u->isCoordinator()],
+                    'opd' => $u->opd ? ['id' => $u->opd->id, 'name' => $u->opd->name, 'short' => $u->opd->short] : null,
+                ],
+                'nav' => Access::nav($u),
+                // U-6: pengalih akun cepat di menu akun, hanya saat login demo aktif.
+                'demo_accounts' => fn () => config('portal.demo_login') ? AuthController::demoAccounts() : [],
+            ] : null,
+            'notifications' => $u ? fn () => [
+                'unread' => $u->unreadNotifications()->count(),
+                'latest' => $u->notifications()->latest()->limit(6)->get()->map(fn ($n) => [
+                    'id' => $n->id, 'read' => (bool) $n->read_at, 'created_at' => $n->created_at->toIso8601String(),
+                ] + $n->data)->values(),
+            ] : null,
+            'features' => fn () => FeatureSwitch::where('status', 'active')->pluck('key'),
+            'upload' => fn () => ['max_kb' => Uploads::maxKb(), 'label' => Uploads::label(), 'types' => config('workflow.upload_types')],
+            'flash' => fn () => [
+                'success' => $request->session()->get('success'),
+                'error' => $request->session()->get('error'),
+            ],
+        ];
+    }
+}

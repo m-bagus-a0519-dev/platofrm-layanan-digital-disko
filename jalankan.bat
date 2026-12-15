@@ -1,0 +1,85 @@
+@echo off
+rem ================================================================
+rem  Jalankan web Layanan SPBE (prototype) di http://127.0.0.1:8000
+rem  Klik dua kali file ini. Tutup jendela ini untuk menghentikan web.
+rem  Yang belum ada disiapkan otomatis: vendor, .env, APP_KEY, database.
+rem ================================================================
+title Layanan SPBE - server
+cd /d "%~dp0"
+
+where php >nul 2>&1
+if errorlevel 1 (
+    echo [X] PHP tidak ditemukan. Pasang PHP 8.3+ dan tambahkan ke PATH.
+    pause
+    exit /b 1
+)
+
+if not exist "vendor\autoload.php" (
+    where composer >nul 2>&1
+    if errorlevel 1 (
+        echo [X] Folder vendor belum ada dan Composer tidak ditemukan. Pasang Composer dulu.
+        pause
+        exit /b 1
+    )
+    echo [..] Memasang paket PHP ^(composer install^)...
+    call composer install --no-interaction
+    if errorlevel 1 (
+        echo [X] composer install gagal.
+        pause
+        exit /b 1
+    )
+)
+
+if not exist ".env" (
+    echo [..] Membuat .env dari .env.example...
+    copy /y ".env.example" ".env" >nul
+)
+
+findstr /r /c:"^APP_KEY=base64:" ".env" >nul
+if errorlevel 1 (
+    echo [..] Membuat APP_KEY...
+    call php artisan key:generate --force
+)
+
+if not exist "database\database.sqlite" (
+    echo [..] Membuat database baru beserta data demo...
+    type nul > "database\database.sqlite"
+    call php artisan migrate --seed --force
+) else (
+    rem Database sudah ada: hanya jalankan migrasi baru, data tidak dihapus.
+    call php artisan migrate --force
+)
+if errorlevel 1 (
+    echo [X] Migrasi database gagal. Lihat pesan di atas.
+    pause
+    exit /b 1
+)
+
+if not exist "public\build\manifest.json" (
+    where npm >nul 2>&1
+    if errorlevel 1 (
+        echo [X] Tampilan belum dibangun dan npm tidak ditemukan. Pasang Node.js 20+ lalu jalankan ulang.
+        pause
+        exit /b 1
+    )
+    echo [..] Membangun tampilan ^(npm install + npm run build^)...
+    call npm install
+    call npm run build
+)
+
+call php artisan optimize:clear >nul
+
+echo.
+echo  Web berjalan di http://127.0.0.1:8000
+echo  Login cepat akun demo tersedia di halaman login ^(password: password^).
+echo  Reset data demo: php artisan migrate:fresh --seed
+echo  Tutup jendela ini atau tekan Ctrl+C untuk berhenti.
+echo.
+
+rem Buka browser setelah server sempat menyala.
+start "" /b cmd /c "ping -n 3 127.0.0.1 >nul & start "" http://127.0.0.1:8000"
+
+rem Batas unggah 25 MB untuk server lokal (lihat config\php\portal.ini); tanda ; di depan mempertahankan pengaturan PHP bawaan.
+set "PHP_INI_SCAN_DIR=;%~dp0config\php"
+call php artisan serve --host=127.0.0.1 --port=8000 --no-reload
+pause

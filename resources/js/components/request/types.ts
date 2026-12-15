@@ -1,0 +1,71 @@
+import type { Catalogs, Group } from '@/components/apply/types';
+import type { CardComponent, Definition, Layout, RequestSummary } from '@/types';
+
+/** Tipe data halaman permohonan, sesuai keluaran App\Support\RequestPresenter dan StageActionsPresenter. */
+
+export type Action =
+    | { type: 'verify'; optional: { key: string; name: string; hint?: string | null; suggested?: boolean | null }[]; checks?: (CardComponent & { card: string })[] }
+    | { type: 'return_to_opd' } | { type: 'reject' } | { type: 'accept' }
+    | { type: 'show_card'; cards: { id: number; title: string; kind: string }[] }
+    | { type: 'message' } | { type: 'decide_items' }
+    | { type: 'complete'; blocked: boolean; info_card: boolean; outputs?: { key: string; label: string; required?: boolean; official?: boolean }[] }
+    | { type: 'send_back'; targets: { key: string; name: string; team: string }[] }
+    | { type: 'dismiss_notice' } | { type: 'resolve_review' }
+    | { type: 'consolidate'; result_label: string; is_last: boolean; next?: string | null }
+    | { type: 'reassign'; current?: number | null; members: { id: number; name: string }[] };
+
+export type ActionOf<T extends Action['type']> = Extract<Action, { type: T }>;
+
+export interface StageData {
+    id: number; key: string; phase: string; type: string; name: string; status: string; optional: boolean; selected: boolean | null; gap: boolean;
+    after: string[]; team: { id: number; name: string; code: string; color: string }; package?: string | null; notice?: string | null;
+    handover_note?: string | null; review?: { from?: string | null; note?: string | null } | null;
+    started_at?: string | null; completed_at?: string | null; assignee?: string | null; can_act: boolean; actions: Action[];
+    /** Isian kartu layanan yang diteruskan ke tahap ini (penerima atau isian baku paketnya). Kosong untuk OPD. */
+    inputs?: { card: string; status: string; components: CardComponent[] }[];
+    /** Keluaran yang dilampirkan tahap ini; masukan dari tim lain yang dibutuhkan paketnya (internal saja). */
+    outputs?: OutputData[];
+    needs?: { ref: string; label: string; package: string; outputs: OutputData[] }[];
+    /** Total waktu menunggu OPD (detik), tidak dihitung sebagai waktu tim. */
+    opd_wait_seconds?: number;
+}
+
+export interface OutputData {
+    id: number; key: string; label: string; official: boolean; file?: string | null; size?: number; link?: string | null;
+    download?: string | null; by?: string | null; created_at: string;
+}
+
+export interface CardData {
+    id: number; title: string; description?: string | null; kind: 'request' | 'info'; purpose: string; status: string;
+    info_status?: string | null; message?: string | null;
+    stage: { key: string; name: string; phase: string; team: string; color: string; type: string } | null;
+    components: CardComponent[]; can_respond: boolean; can_close?: boolean; close_reason?: string | null; responded_at?: string | null; created_at: string;
+    /** Item kebutuhan yang ditawarkan di kartu pembuka fase (hanya untuk OPD yang bisa mengisi). */
+    offer?: { groups: Group[]; catalogs: Catalogs } | null;
+}
+
+export interface PhaseData { key: string; name: string; position: number; status: string; opened_by: string; result_label?: string | null }
+
+export interface ItemData {
+    id: number; stage_key: string; name: string; package: string; fields: { key: string; label: string; type: string }[]; data: Record<string, string>;
+    catalog?: { name: string; app: string; opd: string } | null; decision?: string | null; decision_note?: string | null; can_decide: boolean;
+}
+
+export interface ResultData {
+    id: number; title: string; phase: string; file?: string | null; link?: string | null; note?: string | null; sender?: string; created_at: string; download?: string | null;
+    /** Sudah diganti hasil terbitan ulang; lampiran teknis dari tim; Tim Verifikasi bisa menerbitkan ulang. */
+    replaced?: boolean; attachments?: OutputData[]; can_reissue?: boolean;
+}
+
+export interface ActivityData { id: number; action: string; description: string; internal: boolean; user?: string; role?: string; created_at: string }
+
+export interface InquiryData {
+    id: number; kind: string; message: string; from: string; team?: string; answer?: string | null; answered_by?: string | null;
+    answered_at?: string | null; created_at: string; can_answer: boolean;
+}
+
+export interface RequestDetail {
+    request: RequestSummary & { user: string; current_phase: string; completed_at?: string | null; can_cancel: boolean; can_close_wait?: boolean; can_inquire: boolean; verification_mode: string };
+    phases: PhaseData[]; stages: StageData[]; definition: Definition; layout?: Layout | null; items: ItemData[]; cards: CardData[];
+    results: ResultData[]; activities: ActivityData[]; inquiries: InquiryData[]; inquiry_teams: { id: number; name: string }[];
+}
