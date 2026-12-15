@@ -15,6 +15,7 @@ use App\Http\Controllers\RequestController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\ServiceBuilderController;
 use App\Http\Controllers\StageController;
+use App\Http\Controllers\StagePartController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
@@ -51,7 +52,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/kartu/{card}/respons', [CardController::class, 'respond']);
     });
 
-    // Tindakan tim atas tahap
+    // Tindakan tim atas tahap. Rute bagian/penunjukan/draf harus di atas rute umum {action}.
+    Route::post('/tahap/{stage}/tunjuk', [StagePartController::class, 'designate']);
+    Route::post('/tahap/{stage}/draf', [StagePartController::class, 'draft']);
+    Route::post('/tahap/{stage}/bagian/{part}/selesai', [StagePartController::class, 'complete']);
+    Route::post('/tahap/{stage}/bagian/{part}/lewati', [StagePartController::class, 'skip']);
     Route::post('/tahap/{stage}/{action}', [StageController::class, 'act'])
         ->whereIn('action', ['verify', 'return', 'reject', 'accept', 'show-card', 'message', 'complete', 'send-back', 'resolve-review', 'dismiss-notice', 'consolidate', 'reassign']);
     Route::post('/item/{item}/keputusan', [StageController::class, 'decideItem']);

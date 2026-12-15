@@ -1,6 +1,8 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { OutputFields } from './OutputFields';
-import { Eye, Lock } from 'lucide-react';
+import { Eye, Lock, Save } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { formatDateTime } from '@/lib/utils';
 import { ChoiceGroup } from '@/components/ui/choice-group';
 import { Checkbox, Field, Select, Textarea } from '@/components/ui/form';
 import { FormDialog } from '@/components/ui/form-dialog';
@@ -15,17 +17,23 @@ const infoOptions = [
 ];
 
 export function CompleteDialog({ stage, action, onClose }: { stage: StageData; action: ActionOf<'complete'>; onClose: () => void }) {
-    const form = useForm({ note: '', info_status: 'berhasil', info_message: '', outputs: {} as Record<string, File>, output_links: {} as Record<string, string> });
+    const d = stage.work?.draft;
+    const form = useForm({ note: d?.note ?? '', info_status: d?.info_status ?? 'berhasil', info_message: d?.info_message ?? '', outputs: {} as Record<string, File>, output_links: { ...(d?.links ?? {}) } as Record<string, string> });
+    const saveDraft = () => router.post(`/tahap/${stage.id}/draf`, { note: form.data.note, info_status: form.data.info_status, info_message: form.data.info_message, links: form.data.output_links }, { preserveScroll: true });
+    const designated = stage.work?.designated ?? [];
     const outputs = action.outputs ?? [];
     const missing = outputs.some((o) => o.required && !form.data.outputs[o.key] && !form.data.output_links[o.key]);
     return (
         <FormDialog onClose={onClose} title={`Selesaikan "${stage.name}"`} description="Tahap berikutnya akan berjalan bila syaratnya terpenuhi."
             submitLabel="Tandai selesai" disabled={action.blocked || missing} processing={form.processing}
+            extra={<Button variant="secondary" onClick={saveDraft} disabled={form.processing || action.blocked}><Save /> Simpan draf</Button>}
             onSubmit={() => form.post(`/tahap/${stage.id}/complete`, { forceFormData: true, preserveScroll: true, onSuccess: onClose })}>
             {action.blocked ? (
                 <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">Masih ada kartu yang belum direspons OPD. Tunggu respons, atau buka kartunya di tab Kartu lalu pilih "Tutup kartu tanpa jawaban".</p>
             ) : (
                 <div className="space-y-4">
+                    {designated.length > 0 && !stage.work?.i_am_designated && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Tugas ini ditunjuk kepada {designated.map((p) => p.name).join(', ')}. Anda tetap boleh menyelesaikannya; riwayat mencatat penunjukannya.</p>}
+                    {d?.saved_at && <p className="text-xs text-slate-500">Draf terakhir disimpan {formatDateTime(d.saved_at)}{d.saved_by ? ` oleh ${d.saved_by}` : ''}. Berkas perlu diunggah ulang.</p>}
                     {/* U-4: bagian yang dibaca OPD dan catatan internal dibedakan tegas (warna, ikon, judul). */}
                     {action.info_card && (
                         <section className="space-y-3 rounded-xl bg-sky-50/70 p-4 ring-1 ring-sky-200">

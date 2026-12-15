@@ -25,7 +25,7 @@ final class PackageSet
         foreach (Package::with('cards', 'items')->whereIn('code', $codes)->get() as $p) {
             $out[$p->code] = [
                 'id' => $p->id, 'team_id' => $p->team_id, 'code' => $p->code, 'name' => $p->name, 'description' => $p->description, 'version' => $p->version,
-                'outputs' => $p->outputs ?? [], 'inputs' => $p->inputs ?? [],
+                'outputs' => $p->outputs ?? [], 'inputs' => $p->inputs ?? [], 'parts' => $p->parts ?? [],
                 'cards' => $p->cards->map(fn ($c) => $c->only(['id', 'package_id', 'title', 'description', 'kind', 'show_when', 'components', 'position']))->all(),
                 'items' => $p->items->map(fn ($i) => $i->only(['id', 'package_id', 'name', 'description', 'catalog_source', 'fields', 'position']))->all(),
             ];
@@ -90,6 +90,12 @@ final class PackageSet
     public function outputs(string $code): array
     {
         return $this->frozen() ? ($this->snapshot[$code]['outputs'] ?? []) : (Package::where('code', $code)->first()?->outputs ?? []);
+    }
+
+    /** Bagian sub-tim paket: [{key, name, team_id, outputs: [kunci]}]. Kosong = tugas tidak dibagi. */
+    public function parts(string $code): array
+    {
+        return $this->frozen() ? ($this->snapshot[$code]['parts'] ?? []) : (Package::where('code', $code)->first()?->parts ?? []);
     }
 
     /** Masukan paket: ["kodepaket:kunci"]. */

@@ -21,6 +21,8 @@ export interface StageData {
     after: string[]; team: { id: number; name: string; code: string; color: string }; package?: string | null; notice?: string | null;
     handover_note?: string | null; review?: { from?: string | null; note?: string | null } | null;
     started_at?: string | null; completed_at?: string | null; assignee?: string | null; can_act: boolean; actions: Action[];
+    /** Bagian sub-tim, penunjukan, dan draf formulir hasil (null untuk OPD dan tahap bukan tim). */
+    work?: StageWork | null;
     /** Isian kartu layanan yang diteruskan ke tahap ini (penerima atau isian baku paketnya). Kosong untuk OPD. */
     inputs?: { card: string; status: string; components: CardComponent[] }[];
     /** Keluaran yang dilampirkan tahap ini; masukan dari tim lain yang dibutuhkan paketnya (internal saja). */
@@ -29,6 +31,16 @@ export interface StageData {
     /** Total waktu menunggu OPD (detik), tidak dihitung sebagai waktu tim. */
     opd_wait_seconds?: number;
 }
+
+export interface Person { id: number; name: string }
+export interface Draft { note?: string | null; info_status?: string | null; info_message?: string | null; links?: Record<string, string>; saved_by?: string | null; saved_at?: string | null }
+export interface WorkPart {
+    key: string; name: string; team: string; team_id: number; status: 'pending' | 'done' | 'skipped';
+    outputs: { key: string; label: string; required?: boolean; official?: boolean }[];
+    designated: Person[]; i_am_designated: boolean; by?: string | null; at?: string | null; note?: string | null; skip_reason?: string | null; draft?: Draft | null;
+    can_complete: boolean; can_skip: boolean; can_designate: boolean; candidates: Person[];
+}
+export interface StageWork { designated: Person[]; i_am_designated: boolean; draft?: Draft | null; can_designate: boolean; candidates: Person[]; parts: WorkPart[] }
 
 export interface OutputData {
     id: number; key: string; label: string; official: boolean; file?: string | null; size?: number; link?: string | null;

@@ -39,7 +39,7 @@ class RequestPresenter
 
     public static function detail(ServiceRequest $r, User $u): array
     {
-        $r->load(['service', 'opd', 'user', 'phases', 'stages.team', 'stages.package', 'items.packageItem.package', 'cards.attachments', 'results.sender', 'outputs.uploader', 'activities.user', 'inquiries.sender', 'inquiries.answerer', 'inquiries.team', 'version']);
+        $r->load(['service', 'opd', 'user', 'phases', 'stages.team.parent', 'stages.package', 'items.packageItem.package', 'cards.attachments', 'results.sender', 'outputs.uploader', 'activities.user', 'inquiries.sender', 'inquiries.answerer', 'inquiries.team', 'version']);
         $isOpd = $u->role === Role::Opd;
                 $templates = DocumentTemplate::pluck('name', 'id');
         $catalog = CatalogApp::whereIn('id', $r->items->pluck('data.catalog_app_id')->filter())->get()->keyBy('id');
@@ -68,6 +68,7 @@ class RequestPresenter
                 'assignee' => $u->role === Role::Opd ? null : $s->assignee?->name,
                 'can_act' => $can,
                 'actions' => $actions,
+                'work' => StageWorkPresenter::for($s, $r, $u, $can),
                 'inputs' => $u->role === Role::Opd || $s->type !== 'team' ? [] : CardPresenter::stageInputs($s, $r, $u),
                 // Keluaran tahap ini dan keluaran tim lain yang dibutuhkan paketnya (serah terima antartim), hanya internal.
                 'outputs' => $isOpd ? [] : OutputPresenter::ofStage($r, $s),

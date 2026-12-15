@@ -8,6 +8,7 @@ use App\Models\RequestStage;
 use App\Workflow\CardService;
 use App\Workflow\RequestStatusResolver;
 use App\Workflow\StageGuard;
+use App\Workflow\StageParts;
 use Illuminate\Support\Facades\DB;
 
 /** Admin tim mulai mengerjakan tahap; kartu paket "saat tahap mulai" langsung tampil ke OPD. */
@@ -26,6 +27,7 @@ class AcceptStage
             $by = auth()->user();
             $s->update(['status' => 'in_progress', 'started_at' => now(), 'assignee_id' => $by?->id]);
             Activity::log($r, 'stage_started', ($by ? "{$by->name} ({$s->team->name})" : $s->team->name)." mulai mengerjakan \"{$s->name}\".");
+            StageParts::ensure($s, $r);
             foreach ($this->cards->packageCards($s, 'stage_start') as $card) {
                 $ci = $this->cards->instantiate($r, $s, $card);
                 Activity::log($r, 'card_shown', "Kartu \"{$card->title}\" dari {$s->team->name} ditampilkan ke OPD.");

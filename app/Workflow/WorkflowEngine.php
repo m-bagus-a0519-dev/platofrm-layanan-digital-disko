@@ -95,6 +95,28 @@ class WorkflowEngine
         app(Actions\CompleteStage::class)->handle($s, $note, $infoStatus, $infoMessage, $outputs);
     }
 
+    /** Selesaikan satu bagian sub-tim; tugas selesai otomatis bila semua bagian selesai. */
+    public function completePart(RequestStage $s, string $partKey, array $outputs = [], ?string $note = null): void
+    {
+        app(Actions\CompletePart::class)->handle($s, $partKey, $outputs, $note);
+    }
+
+    public function skipPart(RequestStage $s, string $partKey, string $reason): void
+    {
+        app(Actions\SkipPart::class)->handle($s, $partKey, $reason);
+    }
+
+    /** @param  int[]  $userIds */
+    public function designate(RequestStage $s, ?string $partKey, array $userIds): void
+    {
+        app(Actions\DesignateStage::class)->handle($s, $partKey, $userIds);
+    }
+
+    public function saveDraft(RequestStage $s, ?string $partKey, array $data): void
+    {
+        app(Actions\SaveDraft::class)->handle($s, $partKey, $data);
+    }
+
     public function sendBack(RequestStage $s, string $targetKey, string $note): void
     {
         app(Actions\SendBackForReview::class)->handle($s, $targetKey, $note);

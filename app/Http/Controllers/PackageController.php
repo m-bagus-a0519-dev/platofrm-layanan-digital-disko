@@ -16,6 +16,7 @@ use App\Support\PackagePresenter;
 use App\Support\CatalogOptions;
 use App\Workflow\ComponentRules;
 use App\Workflow\Definition;
+use App\Workflow\TeamTaskRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -83,6 +84,7 @@ class PackageController extends Controller
             'outputs' => 'array', 'outputs.*.key' => 'required|alpha_dash|max:60|distinct', 'outputs.*.label' => 'required|string|max:200',
             'outputs.*.required' => 'boolean', 'outputs.*.official' => 'boolean',
             'inputs' => 'array', 'inputs.*' => ['string', 'max:120', 'regex:/^[a-z0-9_-]+:[A-Za-z0-9_-]+$/'],
+            ...TeamTaskRules::rules(),
             'cards' => 'array', 'cards.*.id' => 'nullable|integer', 'cards.*.title' => 'required|string|max:200', 'cards.*.description' => 'nullable|string',
             'cards.*.kind' => 'required|in:request,info', 'cards.*.show_when' => 'required|in:submission,stage_start,manual,complete',
             'cards.*.components' => 'array',
@@ -91,7 +93,15 @@ class PackageController extends Controller
         ], [
             ...ComponentRules::messages('cards.*.components.*'),
             'items.*.fields.*.options.required_if' => 'Isian pilihan perlu minimal satu opsi.',
-        ], ['items.*.name' => 'nama item', 'cards.*.title' => 'judul kartu', 'cards.*.components.*.label' => 'label komponen', 'items.*.fields.*.label' => 'label isian']);
+        ], ['items.*.name' => 'nama item', 'cards.*.title' => 'judul formulir', 'cards.*.components.*.label' => 'label komponen', 'items.*.fields.*.label' => 'label isian'] + TeamTaskRules::attributes());
+
+        if ($problem = TeamTaskRules::check($package, $d)) {
+            return back()->withErrors(['parts' => $problem]);
+        }
+        // Kebutuhan yang dipilih dari hasil kerja tim lain menjadi masukan paket (dibaca mesin alur).
+        if (isset($d['needs'])) {
+            $d['inputs'] = TeamTaskRules::inputsFrom($d['needs']);
+        }
 
         if (! ($d['is_active'] ?? true) && ($used = self::publishedUsers($package))) {
             return back()->with('error', 'Paket masih dipakai layanan terbit ('.implode(', ', $used).'). Terbitkan versi layanan tanpa paket ini dulu.');
@@ -99,7 +109,7 @@ class PackageController extends Controller
         DB::transaction(function () use ($package, $d) {
             // Setiap simpanan menjadi versi paket baru; layanan terbit tetap memakai salinan saat terbit.
             $package->update(['name' => $d['name'], 'description' => $d['description'] ?? null, 'is_active' => $d['is_active'] ?? true, 'version' => $package->version + 1]
-                + array_map('array_values', array_intersect_key($d, array_flip(['outputs', 'inputs']))));
+                + array_map('array_values', array_intersect_key($d, array_flip(['outputs', 'inputs', 'needs', 'parts']))));
             $keepItems = [];
             foreach ($d['items'] ?? [] as $i => $it) {
                 $row = ['name' => $it['name'], 'description' => $it['description'] ?? null, 'catalog_source' => $it['catalog_source'] ?? null, 'fields' => $it['fields'] ?? [], 'position' => $i];

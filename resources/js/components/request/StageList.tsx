@@ -6,6 +6,7 @@ import { StageActions } from './StageActions';
 import { StageHandover } from './StageHandover';
 import { StageInputs } from './StageInputs';
 import { StageNotice } from './StageNotice';
+import { StageParts } from './StageParts';
 import type { PhaseData, StageData } from './types';
 
 /** Daftar tahap per fase (tab "Tahap"). Fase selesai dilipat; fase belum dibuka menampilkan rencana tahapnya. */
@@ -56,6 +57,7 @@ function StageRow({ s, onDecideItems }: { s: StageData; onDecideItems: () => voi
             {s.handover_note && <p className="mt-2 ml-5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"><span className="font-medium">Catatan serah terima:</span> {s.handover_note}</p>}
             {s.inputs && s.inputs.length > 0 && <StageInputs inputs={s.inputs} />}
             <StageHandover s={s} />
+            <div className="ml-5"><StageParts stage={s} /></div>
             {canAct && (
                 <div className="mt-3 ml-5 space-y-2">
                     <StageNotice s={s} />

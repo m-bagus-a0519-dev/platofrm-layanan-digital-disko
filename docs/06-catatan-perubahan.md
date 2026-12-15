@@ -2,6 +2,17 @@
 
 Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
 
+## 2026-12-16 — U3: editor tugas tim, bagian sub-tim, penunjukan, simpan draf
+
+**Di mana:** `/paket/{id}` (editor tugas tim) dan halaman permohonan (tahap tim).
+
+- Editor dibagi dua tab: **Tugas tim** dan **Anggota**. Kiri *Data dan informasi yang dibutuhkan* (sumber per layanan hanya dibaca), tengah kotak tugas, kanan *Hasil kerja tim* (untuk OPD / untuk tim lain, penanda "belum dipakai tugas lain").
+- **Dibagi ke sub-tim** (opsional): bagian, sub-tim pemegang, hasil kerja per bagian. Satu hasil = satu bagian. Tugas selesai otomatis bila semua bagian selesai atau dilewati. Koordinator bisa melewati bagian per permohonan dengan alasan.
+- **Penunjukan** satu orang atau lebih adalah penanda, bukan kunci: anggota lain tetap boleh menyelesaikan (dengan peringatan ringan); riwayat mencatat "diselesaikan oleh X (ditunjuk: Y)"; yang ditunjuk diberi tahu.
+- **Simpan draf** pada formulir hasil kerja (teks dan tautan; berkas tidak ikut draf).
+- Layanan contoh baru **UKT "Uji kesesuaian terpadu"** dan akun contoh koordinator/sub-tim KIUF.
+- Ditunda (di luar kesepakatan pembekuan fitur): opsi Lanjutan "Koordinator menutup tugas" dan "Perlu persetujuan koordinator sebelum selesai".
+
 ## 2026-12-14 — Kartu "Pilih layanan" di beranda OPD
 
 **Di mana:** beranda OPD (`/beranda`), tepat di bawah header biru.

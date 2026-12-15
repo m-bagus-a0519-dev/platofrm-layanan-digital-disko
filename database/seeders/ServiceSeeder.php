@@ -108,6 +108,15 @@ class ServiceSeeder extends Seeder
                 'stages' => [['key' => 'siapkan', 'team' => 'INFRA-DEP', 'package' => 'infra-rapat', 'name' => 'Siapkan ruang rapat', 'after' => ['ver']]],
             ]]]);
 
+        // Contoh tugas tim yang dibagi ke sub-tim (U3): satu langkah, dua bagian (uji fungsi, uji keamanan).
+        $this->service('UKT', 'Uji kesesuaian terpadu', 'Aplikasi', 'flask-conical',
+            'Pengujian fungsi dan keamanan dalam satu permohonan; sub-tim uji mengerjakan bagiannya masing-masing.',
+            ['verification_mode' => 'manual', 'phases' => [[
+                'key' => 'f1', 'name' => 'Pengujian terpadu', 'opened_by' => 'submission', 'service_cards' => [$surat],
+                'items' => [], 'result_label' => 'Berita acara uji terpadu',
+                'stages' => [['key' => 'uji_terpadu', 'team' => 'KIUF', 'package' => 'kiuf-uji-terpadu', 'name' => 'Uji terpadu']],
+            ]]]);
+
         $this->service('UJI', 'Uji kelaikan aplikasi', 'Aplikasi', 'flask-conical',
             'Pengujian fungsi, integrasi, beban, dan keamanan untuk aplikasi yang sudah berjalan.',
             ['verification_mode' => 'manual', 'phases' => [[

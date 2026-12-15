@@ -122,6 +122,30 @@ class PackageSeeder extends Seeder
 
         $this->standardFields();
         $this->outputs();
+        $this->terpadu();
+    }
+
+    /**
+     * Contoh tugas tim yang dibagi ke sub-tim (U3): Tim KIUF memegang uji terpadu; bagian uji fungsi dan uji keamanan
+     * dipegang sub-timnya, tiap bagian punya hasil kerja sendiri. Tugas selesai otomatis bila kedua bagian selesai.
+     */
+    private function terpadu(): void
+    {
+        $this->pkg('KIUF', 'kiuf-uji-terpadu', 'Uji kesesuaian terpadu', 'Uji fungsi dan uji keamanan dikerjakan sub-tim, hasilnya digabung.', [], [
+            ['Uji terpadu selesai', 'Hasil uji terpadu tersedia.', 'info', 'complete', []],
+        ]);
+        Package::where('code', 'kiuf-uji-terpadu')->update([
+            'needs' => [['key' => 'tautan_aplikasi', 'label' => 'Tautan aplikasi uji'], ['key' => 'skenario_uji', 'label' => 'Skenario uji']],
+            'outputs' => [
+                ['key' => 'laporan_fungsi', 'label' => 'Laporan uji fungsi terpadu', 'required' => true, 'official' => true],
+                ['key' => 'laporan_keamanan', 'label' => 'Laporan uji keamanan terpadu', 'required' => true, 'official' => true],
+                ['key' => 'rekomendasi', 'label' => 'Rekomendasi perbaikan', 'required' => false, 'official' => false],
+            ],
+            'parts' => [
+                ['key' => 'fungsi', 'name' => 'Uji fungsi', 'team_id' => Team::where('code', 'KIUF-FUNGSI')->value('id'), 'outputs' => ['laporan_fungsi']],
+                ['key' => 'keamanan', 'name' => 'Uji keamanan', 'team_id' => Team::where('code', 'KIUF-KEAMANAN')->value('id'), 'outputs' => ['laporan_keamanan', 'rekomendasi']],
+            ],
+        ]);
     }
 
     /**

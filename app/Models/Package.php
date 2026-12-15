@@ -9,7 +9,7 @@ class Package extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['is_active' => 'boolean', 'team_id' => 'integer', 'outputs' => 'array', 'inputs' => 'array', 'version' => 'integer'];
+    protected $casts = ['is_active' => 'boolean', 'team_id' => 'integer', 'outputs' => 'array', 'inputs' => 'array', 'needs' => 'array', 'parts' => 'array', 'version' => 'integer'];
 
     public function team()
     {

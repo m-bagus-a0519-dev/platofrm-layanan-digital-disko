@@ -29,8 +29,20 @@ class Access
             return $u->isVerifier();
         }
 
-        // Hanya anggota unit tahap itu; koordinator memantau, tidak mengerjakan.
-        return in_array($s->team_id, $u->workTeamIds(), true);
+        // Hanya anggota unit tahap itu; koordinator memantau, tidak mengerjakan. Tugas yang dibagi ke sub-tim juga
+        // dikerjakan anggota sub-timnya (penunjukan penanda, bukan kunci).
+        $work = $u->workTeamIds();
+        if (in_array($s->team_id, $work, true)) {
+            return true;
+        }
+
+        return $work !== [] && $s->parts()->whereIn('team_id', $work)->exists();
+    }
+
+    /** Menunjuk orang dan melewati bagian: koordinator tim tahap (atau tim induknya); superadmin mewakili. */
+    public static function canCoordinateStage(User $u, RequestStage $s): bool
+    {
+        return $s->type === 'team' && ($u->isSuperadmin() || in_array($s->team_id, $u->coordinatedTeamIds(), true));
     }
 
     public static function isOpdOf(User $u, ServiceRequest $r): bool

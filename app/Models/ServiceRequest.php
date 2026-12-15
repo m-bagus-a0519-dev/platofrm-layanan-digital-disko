@@ -141,7 +141,9 @@ class ServiceRequest extends Model
         return match (true) {
             $user->role === Role::Opd => $q->where('opd_id', $user->opd_id),
             $user->role === Role::Pegawai && ! $user->isVerifier() => $q->where('status', '!=', 'draft')
-                ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $user->teamScopeIds() ?: [0])),
+                ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $user->teamScopeIds() ?: [0])
+                    // Sub-tim pemegang bagian ikut melihat permohonan tugas yang dibagi kepadanya.
+                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $user->workTeamIds() ?: [0]))),
             default => $q->where('status', '!=', 'draft'),
         };
     }

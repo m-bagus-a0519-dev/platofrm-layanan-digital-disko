@@ -4,6 +4,7 @@ import { StageStatusBadge } from '@/components/ui/misc';
 import { cn, formatDateTime, tc, timeAgo } from '@/lib/utils';
 import { StageActions } from './StageActions';
 import { StageNotice } from './StageNotice';
+import { StageParts } from './StageParts';
 import type { RequestDetail, StageData } from './types';
 
 /** Kolom kanan halaman permohonan: panel "Tindakan Anda" (internal), ringkasan, dan tim terlibat (OPD). */
@@ -24,6 +25,7 @@ export function ActionPanel({ stages, onDecideItems }: { stages: StageData[]; on
                                 <StageStatusBadge status={s.status} />
                             </div>
                             <StageNotice s={s} />
+                            <StageParts stage={s} />
                             <StageActions stage={s} onDecideItems={onDecideItems} />
                         </div>
                     ))}

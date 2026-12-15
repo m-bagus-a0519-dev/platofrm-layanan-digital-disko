@@ -54,8 +54,11 @@ class StageActionsPresenter
                 }
                 $openCards = $r->cards->where('request_stage_id', $s->id)->where('kind', 'request')->where('status', 'open')->count();
                 $hasCompleteCard = $s->package && $set->cards($s->package->code, 'complete')->isNotEmpty();
-                $a[] = ['type' => 'complete', 'blocked' => $openCards > 0, 'info_card' => $hasCompleteCard,
-                    'outputs' => $s->package ? $set->outputs($s->package->code) : []];
+                // Tugas yang dibagi ke sub-tim selesai lewat bagian-bagiannya, bukan tombol ini.
+                if (! $s->hasParts()) {
+                    $a[] = ['type' => 'complete', 'blocked' => $openCards > 0, 'info_card' => $hasCompleteCard,
+                        'outputs' => $s->package ? $set->outputs($s->package->code) : []];
+                }
                 $targets = collect(app(WorkflowEngine::class)->ancestors($r, $s))->map(fn ($k) => $stagesByKey[$k] ?? null)->filter()
                     ->filter(fn ($t) => in_array($t->status, ['done', 'in_progress', 'waiting_opd'], true))
                     ->map(fn ($t) => ['key' => $t->stage_key, 'name' => $t->name, 'team' => $t->team->name])->values()->all();

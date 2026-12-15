@@ -108,7 +108,8 @@ class DashboardController extends Controller
             return $q->whereRaw('1 = 0');
         }
 
-        return $q->where(fn ($w) => $w->where('type', 'team')->whereIn('team_id', $work))
+        return $q->where(fn ($w) => $w->where('type', 'team')->where(fn ($t) => $t->whereIn('team_id', $work)
+            ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $work))))
             ->when($u->isVerifier(), fn ($w) => $w->orWhereIn('type', ['verification', 'consolidation']));
     }
 

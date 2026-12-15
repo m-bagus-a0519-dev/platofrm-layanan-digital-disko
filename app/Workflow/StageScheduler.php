@@ -54,6 +54,7 @@ class StageScheduler
                 continue; // tahap opsional menunggu klasifikasi Tim Verifikasi
             }
             $s->update(['status' => 'ready']);
+            StageParts::ensure($s, $r); // bagian sub-tim ada sejak tahap siap, agar bisa ditunjuk dan dilihat sub-tim pemegangnya
             StageBecameReady::dispatch($r, $s);
 
             return true;

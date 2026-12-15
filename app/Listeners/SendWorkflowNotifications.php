@@ -7,6 +7,7 @@ use App\Events\Workflow\BerkasVerified;
 use App\Events\Workflow\CardResponded;
 use App\Events\Workflow\CardShown;
 use App\Events\Workflow\ClarificationRequested;
+use App\Events\Workflow\PartResolved;
 use App\Events\Workflow\PhaseAwaitingOpd;
 use App\Events\Workflow\PhaseCompleted;
 use App\Events\Workflow\RequestCancelled;
@@ -17,6 +18,7 @@ use App\Events\Workflow\StageBecameReady;
 use App\Models\Team;
 use App\Workflow\Actions\CloseByTeam;
 use App\Workflow\Notifier;
+use App\Workflow\StageParts;
 
 /**
  * Semua notifikasi web dari mesin alur ada di sini: satu method per event, berisi siapa yang diberi tahu
@@ -116,5 +118,13 @@ class SendWorkflowNotifications
     public function handleAwaitingOpd(PhaseAwaitingOpd $e): void
     {
         Notifier::opd($e->request, 'Lanjutkan ke fase berikutnya', ($e->phase['opening_card']['title'] ?? 'Buka fase berikutnya').' saat Anda siap.');
+    }
+
+    /** Yang ditunjuk untuk bagian itu dan koordinator tim diberi tahu (pelaku tidak). */
+    public function handlePartResolved(PartResolved $e): void
+    {
+        $designated = StageParts::designated($e->stage, $e->part)->merge(StageParts::designated($e->stage, null));
+        $verb = $e->skipped ? 'dilewati' : 'selesai';
+        Notifier::users($designated->merge(StageParts::coordinators($e->stage))->unique('id'), $e->request, "Bagian {$verb}", "\"{$e->part->name}\" pada \"{$e->stage->name}\" {$verb}.");
     }
 }

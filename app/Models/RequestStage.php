@@ -13,7 +13,7 @@ class RequestStage extends Model
         'after' => 'array', 'optional' => 'boolean', 'selected' => 'boolean', 'gap' => 'boolean',
         'started_at' => 'datetime', 'completed_at' => 'datetime', 'waiting_since' => 'datetime', 'opd_wait_seconds' => 'integer',
         'team_id' => 'integer', 'package_id' => 'integer', 'service_request_id' => 'integer', 'review_by_stage_id' => 'integer',
-        'assignee_id' => 'integer',
+        'assignee_id' => 'integer', 'draft' => 'array',
     ];
 
     public const ACTIVE = ['ready', 'in_progress', 'waiting_opd', 'review'];
@@ -50,6 +50,22 @@ class RequestStage extends Model
     public function cards()
     {
         return $this->hasMany(CardInstance::class);
+    }
+
+    public function parts()
+    {
+        return $this->hasMany(StagePart::class)->orderBy('id');
+    }
+
+    public function designations()
+    {
+        return $this->hasMany(StageDesignation::class);
+    }
+
+    /** Tugas tim ini dibagi ke sub-tim (bagian disalin saat tahap dimulai). */
+    public function hasParts(): bool
+    {
+        return $this->parts()->exists();
     }
 
     public function isActive(): bool
