@@ -10,6 +10,7 @@ use App\Support\BuilderPresenter;
 use App\Support\ServiceTemplates;
 use App\Workflow\ComponentRules;
 use App\Workflow\DefinitionValidator;
+use App\Workflow\Flow\FlowTranslator;
 use App\Workflow\PackageSet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,8 +18,8 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 /**
- * Penyusun layanan dinas (admin website). Satu definisi JSON berversi, disunting lewat mode kolom
- * atau editor diagram. Versi terbit tidak pernah diubah; perubahan selalu lewat draf baru.
+ * Penyusun layanan dinas (admin website). Satu definisi JSON berversi: layanan baru disusun sebagai gambar alur
+ * (definition.flow, diterjemahkan di server), layanan lama tetap di penyusun tahap. Versi terbit tidak pernah diubah.
  */
 class ServiceBuilderController extends Controller
 {
@@ -39,10 +40,11 @@ class ServiceBuilderController extends Controller
 
     public function store(Request $request)
     {
-        $d = $request->validate(['name' => 'required|string|max:200', 'category' => 'nullable|string|max:60', 'template' => 'required|in:A,B,C,D,kosong']);
+        $d = $request->validate(['name' => 'required|string|max:200', 'category' => 'nullable|string|max:60', 'template' => 'nullable|in:A,B,C,D,kosong']);
+        $template = $d['template'] ?? null;
         $s = Service::create(['name' => $d['name'], 'category' => $d['category'] ?? null, 'code' => self::codeFor($d['name']), 'is_active' => false]);
-        $v = ServiceVersion::create(['service_id' => $s->id, 'number' => 1, 'status' => 'draft', 'definition' => ServiceTemplates::definition($d['template']), 'created_by' => $request->user()->id]);
-        Activity::log(null, 'service_created', "Layanan dinas {$s->name} dibuat (templat {$d['template']}).", true);
+        $v = ServiceVersion::create(['service_id' => $s->id, 'number' => 1, 'status' => 'draft', 'definition' => $template ? ServiceTemplates::definition($template) : FlowTranslator::blank(), 'created_by' => $request->user()->id]);
+        Activity::log(null, 'service_created', "Layanan dinas {$s->name} dibuat".($template ? " (templat {$template})." : '.'), true);
 
         return redirect("/penyusun/{$s->id}/versi/{$v->id}");
     }
@@ -51,36 +53,46 @@ class ServiceBuilderController extends Controller
     {
         abort_unless($version->service_id === $service->id, 404);
 
-        return Inertia::render('Services/Builder', BuilderPresenter::props($service, $version));
+        return Inertia::render(FlowTranslator::isFlow($version->definition) ? 'Services/FlowBuilder' : 'Services/Builder', BuilderPresenter::props($service, $version));
     }
-
 
     /** Pemeriksaan sebelum terbit untuk definisi yang sedang disunting (satu sumber aturan, dipanggil penyusun). */
     public function check(Request $request, Service $service, ServiceVersion $version)
     {
         abort_unless($version->service_id === $service->id, 404);
-        $d = $request->validate(['definition' => 'required|array', 'definition.phases' => 'required|array']);
+        $request->validate(['definition' => 'required|array', 'definition.phases' => 'required_without:definition.flow|array', 'definition.flow' => 'nullable|array']);
 
-        return response()->json(['issues' => (new DefinitionValidator)->validate($request->input('definition'))]);
+        return response()->json(FlowTranslator::run($request->input('definition')));
     }
 
     public function update(Request $request, Service $service, ServiceVersion $version)
     {
         abort_unless($version->service_id === $service->id, 404);
         abort_if($version->status !== 'draft', 422, 'Versi terbit tidak bisa diubah. Buat draf baru.');
+        $flow = FlowTranslator::isFlow($request->input('definition'));
+        // Kartu layanan (penyusun tahap) dan formulir kotak OPD (penyusun alur) memakai aturan isian yang sama.
+        $paths = $flow ? ['definition.flow.nodes.*.form', 'definition.flow.nodes.*.later'] : ['definition.phases.*.service_cards.*'];
+        $rules = $messages = $names = [];
+        foreach ($paths as $p) {
+            $rules += [$p.'.description' => 'nullable|string|max:2000', $p.'.components' => 'array', ...ComponentRules::rules($p.'.components.*', true)];
+            $messages += ComponentRules::messages($p.'.components.*');
+            $names += [$p.'.title' => 'judul formulir', $p.'.components.*.label' => 'label isian'];
+        }
+        $rules += $flow
+            ? ['definition.flow.nodes' => 'required|array|max:60', 'definition.flow.nodes.*.id' => 'required|alpha_dash|max:30',
+                'definition.flow.nodes.*.kind' => 'required|in:start,opd,end,team,verif', 'definition.flow.edges' => 'nullable|array|max:200']
+            : ['definition.phases' => 'required|array|min:1', 'definition.phases.*.items' => 'nullable|array', 'definition.phases.*.items.*' => 'integer',
+                'definition.phases.*.service_cards' => 'nullable|array', 'definition.phases.*.service_cards.*.key' => 'required|alpha_dash|max:60',
+                'definition.phases.*.service_cards.*.title' => 'required|string|max:200'];
         $d = $request->validate([
-            'definition' => 'required|array', 'definition.phases' => 'required|array|min:1', 'layout' => 'nullable|array',
+            'definition' => 'required|array', 'layout' => 'nullable|array',
             'service.name' => 'required|string|max:200', 'service.description' => 'nullable|string|max:2000', 'service.category' => 'nullable|string|max:60', 'service.icon' => 'nullable|string|max:40',
-            'definition.phases.*.items' => 'nullable|array', 'definition.phases.*.items.*' => 'integer',
-            'definition.phases.*.service_cards' => 'nullable|array',
-            'definition.phases.*.service_cards.*.key' => 'required|alpha_dash|max:60', 'definition.phases.*.service_cards.*.title' => 'required|string|max:200',
-            'definition.phases.*.service_cards.*.description' => 'nullable|string|max:2000', 'definition.phases.*.service_cards.*.components' => 'array',
-            ...ComponentRules::rules('definition.phases.*.service_cards.*.components.*', true),
-        ], ComponentRules::messages('definition.phases.*.service_cards.*.components.*'),
-            ['definition.phases.*.service_cards.*.title' => 'judul kartu layanan', 'definition.phases.*.service_cards.*.components.*.label' => 'label isian']);
+        ] + $rules, $messages, $names);
         $service->update($d['service']);
         // Definisi disimpan utuh dari input: validated() hanya memuat kunci yang punya aturan (lihat temuan B-2).
-        $version->update(['definition' => $request->input('definition'), 'layout' => $d['layout'] ?? null]);
+        // Penyusun alur: fase selalu hasil terjemahan server, kiriman "phases" dari peramban diabaikan.
+        $definition = $request->input('definition');
+        $version->update(['definition' => $flow ? FlowTranslator::run($definition)['definition'] : $definition, 'layout' => $d['layout'] ?? null]);
 
         return back()->with('success', 'Draf tersimpan.');
     }
@@ -88,7 +100,10 @@ class ServiceBuilderController extends Controller
     public function publish(Request $request, Service $service, ServiceVersion $version)
     {
         abort_unless($version->service_id === $service->id && $version->status === 'draft', 422);
-        $issues = DefinitionValidator::errors((new DefinitionValidator)->validate($version->definition));
+        // Gambar alur diterjemahkan ulang saat terbit agar memakai tugas tim terkini.
+        $result = FlowTranslator::run($version->definition);
+        $version->definition = $result['definition'];
+        $issues = DefinitionValidator::errors($result['issues']);
         if ($issues) {
             return back()->with('error', 'Belum bisa diterbitkan: '.count($issues).' masalah perlu diperbaiki.');
         }
@@ -161,10 +176,13 @@ class ServiceBuilderController extends Controller
         abort_if($version->status !== 'draft', 422);
         $request->validate(['file' => 'required|file|max:512']);
         $data = json_decode(file_get_contents($request->file('file')->getRealPath()), true);
-        if (! is_array($data) || empty($data['phases'])) {
+        if (! is_array($data) || (empty($data['phases']) && ! FlowTranslator::isFlow($data))) {
             return back()->with('error', 'Berkas bukan definisi layanan dinas yang valid.');
         }
-        $version->update(['definition' => ['verification_mode' => $data['verification_mode'] ?? 'manual', 'phases' => $data['phases']], 'layout' => null]);
+        $definition = FlowTranslator::isFlow($data)
+            ? FlowTranslator::run(['flow' => $data['flow']])['definition']
+            : ['verification_mode' => $data['verification_mode'] ?? 'manual', 'phases' => $data['phases']];
+        $version->update(['definition' => $definition, 'layout' => null]);
 
         return back()->with('success', 'Definisi diimpor ke draf. Periksa daftar masalah sebelum menerbitkan.');
     }

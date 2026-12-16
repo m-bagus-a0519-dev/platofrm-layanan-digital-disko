@@ -34,7 +34,9 @@ final class OutputPresenter
         $set = Definition::of($r->version)->packages();
         $stagesByPkg = $r->stages->filter(fn ($x) => $x->package)->groupBy(fn ($x) => $x->package->code);
         $out = [];
-        foreach ($set->inputs($s->package->code) as $ref) {
+        // Layanan dari penyusun alur: sumbernya mengikuti garis (dihitung saat diterjemahkan), bukan rujukan paket.
+        $stage = collect(Definition::of($r->version)->allTeamStages())->firstWhere('key', $s->stage_key);
+        foreach ($stage['reads'] ?? $set->inputs($s->package->code) as $ref) {
             [$code, $key] = array_pad(explode(':', $ref, 2), 2, '');
             $label = collect($set->outputs($code))->firstWhere('key', $key)['label'] ?? $key;
             $from = ($stagesByPkg[$code] ?? collect())->pluck('id')->all();

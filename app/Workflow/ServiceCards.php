@@ -45,7 +45,8 @@ final class ServiceCards
      */
     public static function recipients(array $comp): ?array
     {
-        if (! FeatureSwitch::enabled('penerima_isian')) {
+        // Rahasia satu-satunya pengecualian "semua tim membaca": tim yang dipilih berlaku walau sakelar nonaktif.
+        if (! FeatureSwitch::enabled('penerima_isian') && (empty($comp['secret']) || empty($comp['recipients']))) {
             return null;
         }
 

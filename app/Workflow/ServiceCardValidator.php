@@ -38,6 +38,18 @@ class ServiceCardValidator
             }
             $issues = [...$issues, ...$this->partlyCovered($def, $phase, $packages)];
         }
+        // Formulir "tanya saat tim mulai" terbagi ke beberapa tahap; periksa sebagai satu formulir per kunci.
+        $later = [];
+        foreach ($stages as $st) {
+            if ($c = $st['start_card'] ?? null) {
+                $later[$c['key']] ??= ['components' => []] + $c;
+                $later[$c['key']]['components'] = array_merge($later[$c['key']]['components'], $c['components']);
+                $later[$c['key']]['phase'] = $st['phase'];
+            }
+        }
+        foreach ($later as $c) {
+            $issues = [...$issues, ...$this->card($c, $c['phase'], $teamCodes, $cardKeys)];
+        }
         if (array_filter($def->phases(), fn ($p) => array_key_exists('items', $p))) {
             $offered = array_merge(...array_map(fn ($p) => $p['items'] ?? [], $def->phases()));
             foreach ($packages as $pkg) {

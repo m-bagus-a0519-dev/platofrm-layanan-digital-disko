@@ -54,7 +54,9 @@ export interface CardComponent {
     key: string; type: ComponentType; label: string; required?: boolean; options?: string[]; template_id?: number | null;
     min?: number | null; max?: number | null; unit?: string | null; hint?: string | null;
     /** Isian baku (config workflow.standard_fields), nilai awal otomatis, batas jenis/ukuran berkas. */
-    field?: string | null; prefill?: string | null; accept?: string[] | null; max_kb?: number | null;
+    field?: string | null; prefill?: string | null;
+    /** Penyusun alur: kebutuhan tugas tim yang dijawab isian ini. */
+    need?: string; accept?: string[] | null; max_kb?: number | null;
     /** Khusus kartu layanan: tim penerima, tanda periksa Tim Verifikasi, rahasia. */
     recipients?: string[]; verify?: boolean; verify_hint?: string | null; secret?: boolean;
     /** Tabel isian berulang: kolom dan batas baris. */
@@ -83,6 +85,8 @@ export interface PhaseDef {
     service_cards?: ServiceCardDef[]; items?: number[];
     /** Penutupan fase: Tim Verifikasi mengonsolidasi (bawaan) atau tim menutup sendiri. */
     closing?: 'verification' | 'team';
+    /** Penyusun alur: kotak Tim Verifikasi ada di awal bagian ini. */
+    verify?: boolean;
     /** Titik tunggu: pengingat ke OPD dan batas waktu (hari). */
     wait?: { remind_days?: number; deadline_days?: number };
 }

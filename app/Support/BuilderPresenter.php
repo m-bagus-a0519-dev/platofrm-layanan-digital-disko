@@ -9,7 +9,8 @@ use App\Models\Service;
 use App\Models\ServiceVersion;
 use App\Models\Team;
 use App\Workflow\ComponentRules;
-use App\Workflow\DefinitionValidator;
+use App\Workflow\Flow\FlowTranslator;
+use App\Workflow\TeamTaskRules;
 
 /**
  * Data halaman penyusun layanan: versi, tim dan paket (beserta kartu, item, keluaran untuk kartu layanan dan uji jalan),
@@ -22,8 +23,10 @@ final class BuilderPresenter
         $snapshot = $version->status === 'draft' ? [] : ($version->package_snapshot ?? []);
         $teams = Team::with(['packages.cards', 'packages.items', 'parent'])->withCount('workers')->orderBy('parent_id')->orderBy('name')->get();
         $ver = Team::verification();
-        $usedTeams = collect($version->definition['phases'] ?? [])->flatMap(fn ($ph) => array_merge($ph['stages'] ?? [], $ph['gap_stages'] ?? []))->pluck('team')->filter()->unique()->values()->all();
-
+        $usedTeams = collect($version->definition['phases'] ?? [])->flatMap(fn ($ph) => array_merge($ph['stages'] ?? [], $ph['gap_stages'] ?? []))
+            ->merge($version->definition['flow']['nodes'] ?? [])->merge(array_map(fn ($c) => ['team' => $c], $version->definition['flow']['teams'] ?? []))
+            ->pluck('team')->filter()->unique()->values()->all();
+        $checked = FlowTranslator::run($version->definition);
 
         return [
             'service' => $service->only(['id', 'code', 'name', 'description', 'category', 'icon', 'is_active', 'active_version_id']),
@@ -43,14 +46,16 @@ final class BuilderPresenter
                         'code' => $p->code, 'name' => $sp['name'] ?? $p->name, 'description' => $sp['description'] ?? $p->description,
                         'items' => $items->count(),
                         'item_list' => $items->map(fn ($i) => ['id' => $i['id'], 'name' => $i['name'], 'description' => $i['description'] ?? null])->values(),
-                        'outputs' => $sp['outputs'] ?? $p->outputs ?? [], 'inputs' => $sp['inputs'] ?? $p->inputs ?? [], 'version' => $sp['version'] ?? $p->version,
+                        'outputs' => $sp['outputs'] ?? $p->outputs ?? [], 'needs' => TeamTaskRules::needsOf($p), 'inputs' => $sp['inputs'] ?? $p->inputs ?? [], 'version' => $sp['version'] ?? $p->version,
                         'cards' => $cards->map(fn ($c) => ['id' => $c['id'], 'title' => $c['title'], 'description' => $c['description'] ?? null, 'kind' => $c['kind'],
                             'show_when' => $c['show_when'], 'components' => $c['components'] ?? []])->values(),
                     ];
                 })->values(),
             ])->values(),
             'verCards' => Card::whereIn('package_id', Package::where('team_id', $ver->id)->pluck('id'))->where('show_when', 'submission')->get(['id', 'title', 'description', 'components']),
-            'issues' => (new DefinitionValidator)->validate($version->definition),
+            'issues' => $checked['issues'],
+            'analysis' => $checked['analysis'],
+            'standardFields' => config('workflow.standard_fields'),
             'packageChanges' => self::packageChanges($version),
             'inventoryStatuses' => config('workflow.inventory_statuses'),
             'cardOptions' => ComponentRules::options(),

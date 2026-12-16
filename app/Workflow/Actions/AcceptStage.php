@@ -9,12 +9,13 @@ use App\Workflow\CardService;
 use App\Workflow\RequestStatusResolver;
 use App\Workflow\StageGuard;
 use App\Workflow\StageParts;
+use App\Workflow\StartCards;
 use Illuminate\Support\Facades\DB;
 
 /** Admin tim mulai mengerjakan tahap; kartu paket "saat tahap mulai" langsung tampil ke OPD. */
 class AcceptStage
 {
-    public function __construct(private StageGuard $guard, private CardService $cards, private RequestStatusResolver $status) {}
+    public function __construct(private StageGuard $guard, private CardService $cards, private RequestStatusResolver $status, private StartCards $startCards) {}
 
     public function handle(RequestStage $s): void
     {
@@ -33,6 +34,7 @@ class AcceptStage
                 Activity::log($r, 'card_shown', "Kartu \"{$card->title}\" dari {$s->team->name} ditampilkan ke OPD.");
                 CardShown::dispatch($r, $s, $ci);
             }
+            $this->startCards->show($s);
             $this->cards->syncWaitingOpd($s);
             $this->status->sync($r);
         });

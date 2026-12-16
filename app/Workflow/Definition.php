@@ -133,7 +133,8 @@ class Definition
         if ($this->verificationMode() === 'auto') {
             return false;
         }
-        if (! array_key_exists('service_cards', $phase) || ! empty($phase['ver_cards'])) {
+        // "verify": kotak Tim Verifikasi digambar di awal bagian (penyusun alur), diperiksa walau tanpa isian bertanda.
+        if (! empty($phase['verify']) || ! array_key_exists('service_cards', $phase) || ! empty($phase['ver_cards'])) {
             return true;
         }
         foreach ($phase['service_cards'] as $c) {

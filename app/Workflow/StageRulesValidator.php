@@ -49,7 +49,7 @@ class StageRulesValidator
                         $issues[] = ['stage' => $s['key'], 'message' => "Tahap \"{$label}\" mengikuti isian ya/tidak yang tidak ada di kartu layanan fase ini atau sebelumnya."];
                     }
                 }
-                foreach ($inputs[$s['package'] ?? ''] ?? [] as $ref) {
+                foreach (array_key_exists('reads', $s) ? [] : ($inputs[$s['package'] ?? ''] ?? []) as $ref) {
                     $code = explode(':', $ref, 2)[0];
                     if (! isset($packageAt[$code]) || $packageAt[$code] > $i) {
                         $issues[] = ['level' => 'warning', 'stage' => $s['key'],

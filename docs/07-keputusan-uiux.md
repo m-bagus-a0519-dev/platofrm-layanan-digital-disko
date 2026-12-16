@@ -92,5 +92,5 @@ per langkah + satu kalimat posisi) dan **Layanan yang sering diajukan**.
 
 - **U1** beranda tim dan OPD · **U2** detail permohonan · **U3** tugas tim (model kebutuhan, bagian, penunjukan banyak
   orang) · **U4** penyusun layanan baru (penerjemah ke definisi mesin).
-- **Status:** U1, U2, dan U3 selesai (U3 16 Des 2026; opsi Lanjutan "Koordinator menutup tugas" dan "Perlu persetujuan koordinator sebelum selesai" ditunda). U4 berikutnya.
+- **Status:** U1–U4 ditulis (U4 16 Des 2026: tipe dan build lolos; tes fitur PHP belum dijalankan). U3: opsi Lanjutan "Koordinator menutup tugas" dan "Perlu persetujuan koordinator sebelum selesai" ditunda.
 - Pengujian U1–U2: types + build; PHPUnit sekali di akhir; uji manual minggu berikutnya.

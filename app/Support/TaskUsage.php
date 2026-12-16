@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Package;
 use App\Models\Service;
 use App\Workflow\Definition;
+use App\Workflow\Flow\Label;
 
 /**
  * Sumber tiap kebutuhan tugas tim di tiap layanan aktif yang memakainya (baca-saja di editor tugas tim).
@@ -26,13 +27,15 @@ final class TaskUsage
                 foreach ($before as $b) {
                     $pk = $packages[$b['package'] ?? ''] ?? null;
                     foreach ($pk?->outputs ?? [] as $o) {
-                        $index[self::norm($o['label'])] ??= ['team' => $pk->team->name, 'stage' => $b['name']];
+                        $index[Label::norm($o['label'])] ??= ['team' => $pk->team->name, 'stage' => $b['name']];
                     }
                 }
                 $sources = [];
                 foreach ($needs as $n) {
-                    $hit = $index[self::norm($n['label'])] ?? null;
-                    $sources[$n['key']] = $hit ? ['kind' => 'tim'] + $hit : (! empty($n['from']) ? ['kind' => 'hilang'] : ['kind' => 'opd']);
+                    $hit = $index[Label::norm($n['label'])] ?? null;
+                    // Penyusun alur: kebutuhan yang dipilih dari tim lain tetapi ditanyakan di formulir OPD tidak bermasalah.
+                    $asked = empty($n['from']) || in_array(Label::norm($n['label']), self::asked($def), true);
+                    $sources[$n['key']] = $hit ? ['kind' => 'tim'] + $hit : ['kind' => $asked ? 'opd' : 'hilang'];
                 }
                 $out[] = ['service' => $svc->name, 'stage' => $stage['name'], 'phase' => $def->phase($stage['phase'])['name'] ?? '', 'sources' => $sources,
                     'to_opd' => collect($package->outputs ?? [])->filter(fn ($o) => ! empty($o['official']))->pluck('label')->values()->all()];
@@ -40,6 +43,15 @@ final class TaskUsage
         }
 
         return $out;
+    }
+
+    /** Kebutuhan yang ditanyakan ke OPD di layanan ini (kartu layanan dan formulir susulan). */
+    private static function asked(Definition $def): array
+    {
+        $cards = [...$def->serviceCards(), ...array_filter(array_column($def->allTeamStages(), 'start_card'))];
+
+        // Hanya isian yang dibuat dari kebutuhan (penanda "need"), jadi layanan lama tidak berubah.
+        return collect($cards)->flatMap(fn ($c) => $c['components'] ?? [])->pluck('need')->filter()->map(fn ($n) => Label::norm($n))->all();
     }
 
     /** Tahap tim yang pasti berjalan sebelum tahap ini: semua tahap fase terdahulu dan tahap di jalur "after" fase sendiri. */
@@ -66,10 +78,5 @@ final class TaskUsage
         }
 
         return $out;
-    }
-
-    private static function norm(string $label): string
-    {
-        return mb_strtolower(trim(preg_replace('/\s+/', ' ', $label)));
     }
 }

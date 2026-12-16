@@ -2,6 +2,21 @@
 
 Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
 
+## 2026-12-16 — U4: penyusun layanan lima langkah (gambar alur)
+
+**Di mana:** `/penyusun` (Layanan baru) dan `/penyusun/{layanan}/versi/{versi}` untuk layanan baru.
+
+- Lima langkah: nama layanan → tim terlibat → susun alur → atur isi kotak → periksa dan terbitkan.
+- Kotak "OPD mengajukan" dan "OPD menerima hasil" selalu ada; Kotak OPD di tengah menjadi batas tahap (fase tidak ditampilkan). Yang digambar = yang terjadi: satu-satunya garis otomatis adalah ke "OPD menerima hasil".
+- Tim Verifikasi hanya bekerja bila kotaknya dipasang: tepat sesudah kotak OPD = periksa berkas, sesudah kotak tim = susun hasil akhir.
+- Data mengikuti garis. Kebutuhan tugas tim diambil dari hasil kerja tim sebelumnya, atau ditanyakan ke OPD ("saat pengajuan" atau "saat tim mulai"). Yang belum ditanyakan menahan terbit.
+- Isian rahasia: tim pembaca dipilih di Lanjutan isian, berlaku walau sakelar `penerima_isian` nonaktif.
+- Layanan yang sudah ada (tanpa gambar) tetap dibuka di penyusun lama. Templat pola A–D tidak lagi ditawarkan saat membuat layanan.
+
+**Batasan:** penyusun baru tidak membuat tahap masa jeda (`gap_stages`); Tim Verifikasi tidak bisa ditaruh di antara dua tim; Uji jalan belum menampilkan formulir "saat tim mulai".
+
+**Berkas:** `app/Workflow/Flow/`, `app/Workflow/StartCards.php`, `pages/Services/FlowBuilder.tsx`, `components/builder/alur/`.
+
 ## 2026-12-16 — U3: editor tugas tim, bagian sub-tim, penunjukan, simpan draf
 
 **Di mana:** `/paket/{id}` (editor tugas tim) dan halaman permohonan (tahap tim).
