@@ -1,6 +1,6 @@
 # Instruksi Uji Peramban untuk Agent (Browser MCP / Playwright)
 
-Dokumen ini adalah panduan operasional bagi coding agent yang memakai **Browser MCP** (atau Playwright) untuk memverifikasi seluruh skenario antarmuka dan integrasi lintas peran pada **Portal Layanan SPBE (Prototipe 8)**, melengkapi pengujian otomatis di `docs/11-instruksi-uji-menyeluruh-agent.md` (Bagian 4).
+Dokumen ini adalah panduan operasional bagi coding agent yang memakai **Browser MCP** (atau Playwright) untuk memverifikasi seluruh skenario antarmuka dan integrasi lintas peran pada **Portal Layanan SPBE (Prototipe 8)**, melengkapi pengujian otomatis di `11-instruksi-uji-menyeluruh-agent.md` (Bagian 4).
 
 ---
 

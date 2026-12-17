@@ -153,3 +153,16 @@ Catatan: sebelumnya ada dua tombol terpisah ("Pilihan (satu)" dan "Pilihan (cekl
 ## 15 Des — Penyederhanaan (S2)
 
 Menindaklanjuti evaluasi arsitektur: pembekuan fitur, editor diagram sebagai pusat, pemeriksaan hanya di server, enam fitur dibekukan di balik sakelar nonaktif, tindakan tahap dikelompokkan menjadi tombol utama + 3 menu, pengaturan lanjutan dilipat, label versi Draf/Aktif, "Perbarui dokumen". PHPUnit 156 OK; semua uji peramban LULUS.
+
+## 16–17 Des — U1–U4, pelonggaran aturan alur, modul, PWA (prototype 5–8)
+
+Ringkasan; rincian di docs/07 (keputusan UI/UX), docs/08 (modul), docs/09 (pelonggaran aturan), docs/10 (perbaikan build & tes).
+
+- **U1–U2:** beranda tim dan OPD disusun menurut prioritas tindakan; detail permohonan dengan langkah yang bisa diklik, tab lama diganti bagian terlipat.
+- **U3:** editor tugas tim (kebutuhan, hasil kerja tim, bagian sub-tim, penunjukan banyak orang, simpan draf).
+- **U4:** penyusun layanan lima langkah; gambar alur diterjemahkan ke definisi mesin (`App\Workflow\Flow\*`).
+- **docs/09:** langkah opsional dilewati koordinator; kebutuhan tak cocok jadi peringatan + formulir susulan; validasi bertingkat; admin website mengelola tugas tim atas nama tim; Tim Verifikasi di tengah = tim biasa; kotak OPD cabang (`type: opd`); satu model Kebutuhan + Hasil kerja dengan `portal:migrasi-tugas-tim` (editor paket lama di balik sakelar `editor_paket_lama`).
+- **Modul (docs/08 M0–M1):** `app/Modules` (registry, menu, slot), modul `modules/Ai` (panduan AI dipindah dari inti).
+- **Di luar rencana docs/07–09 (dicatat sebagai keputusan):** PWA aman sesi (service worker hanya aset statis) dan indeks performa basis data.
+- **17 Des (perapian):** seluruh pekerjaan di-commit; `jalankan.bat`, README, dan docs/01 menjalankan `portal:migrasi-tugas-tim` sesudah seed; instruksi uji peramban agent dipindah ke `docs/12-instruksi-uji-peramban-agent.md`, laporan uji lama ke `docs/uji/`.
+- **Catatan terbuka:** seeder sengaja belum memanggil migrasi tugas tim karena sebagian uji mengandalkan data model lama; panduan AI (modul Ai) masih memakai istilah model lama dan perlu diperbarui sebelum sakelarnya dinyalakan.

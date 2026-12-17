@@ -23,6 +23,7 @@ cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite          # Windows: type nul > database\database.sqlite
 php artisan migrate:fresh --seed
+php artisan portal:migrasi-tugas-tim   # tugas tim contoh ke model baru (docs/09 poin 8)
 php artisan serve
 ```
 
@@ -39,7 +40,7 @@ Di Windows cukup klik dua kali `jalankan.bat`. Buka http://localhost:8000 dan pi
 | superadmin@spbe.test | Superadmin: sakelar fitur, jejak audit, intervensi |
 
 Data contoh berisi 6 permohonan di berbagai titik alur, termasuk "Aplikasi Rujukan Pasien Terpadu" yang sudah sampai fase serah terima.
-Reset data: `php artisan migrate:fresh --seed`. Login demo **wajib dimatikan di produksi** (`PORTAL_DEMO_LOGIN=false`).
+Reset data: `php artisan migrate:fresh --seed` lalu `php artisan portal:migrasi-tugas-tim`. Login demo **wajib dimatikan di produksi** (`PORTAL_DEMO_LOGIN=false`).
 
 ## Tes
 

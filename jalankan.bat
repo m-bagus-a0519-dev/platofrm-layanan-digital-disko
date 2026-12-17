@@ -45,9 +45,12 @@ if not exist "database\database.sqlite" (
     echo [..] Membuat database baru beserta data demo...
     type nul > "database\database.sqlite"
     call php artisan migrate --seed --force
+    rem docs/09 poin 8: ubah item dan kartu paket contoh ke model Kebutuhan + Hasil kerja.
+    call php artisan portal:migrasi-tugas-tim
 ) else (
     rem Database sudah ada: hanya jalankan migrasi baru, data tidak dihapus.
     call php artisan migrate --force
+    call php artisan portal:migrasi-tugas-tim
 )
 if errorlevel 1 (
     echo [X] Migrasi database gagal. Lihat pesan di atas.
@@ -72,7 +75,7 @@ call php artisan optimize:clear >nul
 echo.
 echo  Web berjalan di http://127.0.0.1:8000
 echo  Login cepat akun demo tersedia di halaman login ^(password: password^).
-echo  Reset data demo: php artisan migrate:fresh --seed
+echo  Reset data demo: php artisan migrate:fresh --seed lalu php artisan portal:migrasi-tugas-tim
 echo  Tutup jendela ini atau tekan Ctrl+C untuk berhenti.
 echo.
 

@@ -2,7 +2,7 @@
 
 Pakai dua atau tiga jendela peramban (misalnya satu jendela biasa dan satu jendela penyamaran) supaya bisa berganti peran tanpa keluar-masuk.
 Login cepat ada di halaman login; setelah masuk, berganti akun lewat menu akun → **Ganti akun demo**. Kata sandi semua akun: `password`.
-Reset data kapan saja: `php artisan migrate:fresh --seed`.
+Reset data kapan saja: `php artisan migrate:fresh --seed`, lalu `php artisan portal:migrasi-tugas-tim` (mengubah tugas tim contoh ke model Kebutuhan + Hasil kerja, docs/09 poin 8; aman dijalankan berulang).
 
 Akun pegawai dinas bekerja lewat keanggotaan tim. Contoh khusus: **koordinator.infra@** (Hendro Kusuma) adalah anggota Sub Tim
 Uji Beban sekaligus koordinator Tim Infrastruktur; **uji.keamanan2@** adalah anggota kedua Sub Tim Uji Keamanan (untuk mencoba
@@ -113,7 +113,7 @@ Lihat `tests/agent/README.md`. Dengan Claude Code: `claude --chrome`, lalu `/uji
 
 ## Skenario 11: kartu layanan, serah terima antartim, uji jalan (Tahap B)
 
-Mulai dari data contoh segar (`php artisan migrate:fresh --seed`).
+Mulai dari data contoh segar (`php artisan migrate:fresh --seed` lalu `php artisan portal:migrasi-tugas-tim`).
 
 1. **opd.bkd@** → ajukan **Pengembangan aplikasi**: langkah pertama surat permohonan dan dokumen persiapan (Narahubung terisi
    otomatis), baru item kebutuhan. Item Integrasi API tidak ditanyakan di sini.
