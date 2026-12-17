@@ -28,6 +28,12 @@ Status: **rancangan disetujui, belum diterapkan.**
   | Kepala Bidang TIK | Pegawai | koordinator satu tim | bidang TIK |
   | Kepala Bidang SPBE (bidang pengelola portal) | Pegawai | anggota/koordinator tim SPBE | **semua tim** |
 
+- **Koordinator + lingkup semua tim** (mis. Kepala Bidang SPBE yang juga koordinator satu tim): hak koordinator
+  (menunjuk orang, melewati bagian, menu Koordinasi internal) **hanya di tim yang ia koordinasikan**; di tim lain hanya
+  melihat dan menegur. Beranda: "Perlu tindakan Anda" berisi keputusan koordinator untuk timnya (teguran ke timnya,
+  langkah timnya yang macet); bagian Pengawasan mencakup semua tim dengan timnya ditandai "Tim Anda" di urutan
+  teratas (tidak tampil dua kali).
+
 - **Mengawasi semua ≠ mengelola portal.** Lingkup "semua tim" hanya memberi hak melihat dan menegur. Mengatur layanan,
   akun, dan tugas tim tetap hak admin website/superadmin. (Bila kelak pengawas juga harus mengelola portal,
   bahas terpisah apakah admin website boleh punya keanggotaan tim.)
@@ -41,7 +47,7 @@ Status: **rancangan disetujui, belum diterapkan.**
 
 1. Migrasi: `teams.bidang`, tabel `supervision_scopes`. Seeder: isi bidang tim contoh; akun contoh
    `kabid.tik@spbe.test` (Pegawai, koordinator satu tim TIK, lingkup bidang TIK) dan
-   `kabid.spbe@spbe.test` (Pegawai, anggota satu tim SPBE, lingkup semua tim).
+   `kabid.spbe@spbe.test` (Pegawai, koordinator satu tim SPBE, lingkup semua tim).
 2. `User::supervisedTeamIds()` (dengan cache seperti `teamScopeIds`); Pimpinan → semua tim.
    `User::isSupervisor()` = Pimpinan atau punya baris lingkup.
 3. `ServiceRequest::scopeVisibleTo`: cabang Pegawai memakai `teamScopeIds() ∪ supervisedTeamIds()`.
@@ -75,6 +81,7 @@ Status: **rancangan disetujui, belum diterapkan.**
   bisa menegur tim TIK; ditolak menegur tim di luar lingkup; tidak bisa menyelesaikan langkah tim yang hanya diawasi;
   tetap bisa mengerjakan langkah timnya sendiri.
 - Sub-tim baru di bidang TIK otomatis masuk lingkup.
+- Kabid SPBE sebagai koordinator satu tim + lingkup semua tim: bisa menunjuk/melewati bagian di timnya, ditolak di tim lain.
 - Kabid SPBE (lingkup semua tim): melihat dan bisa menegur semua tim, termasuk tim baru; tetap tidak bisa mengelola layanan/akun dan tidak bisa mengerjakan langkah tim lain.
 - Perubahan lingkup tercatat di jejak audit.
 
