@@ -149,7 +149,22 @@ class CardService
 
     public function hasOpenRequestCards(RequestStage $s): bool
     {
-        return CardInstance::where('request_stage_id', $s->id)->where('kind', 'request')->where('status', 'open')->exists();
+        if (CardInstance::where('request_stage_id', $s->id)->where('kind', 'request')->where('status', 'open')->exists()) {
+            return true;
+        }
+        // Celah paralel StartCards: bila tim paralel lain sudah memunculkan formulir susulan yang isiannya ikut dibutuhkan tahap ini dan belum dijawab OPD.
+        $card = collect(Definition::of($s->request->version)->allTeamStages())->firstWhere('key', $s->stage_key)['start_card'] ?? null;
+        if (! $card) {
+            return false;
+        }
+        $neededKeys = array_column($card['components'] ?? [], 'key');
+
+        return CardInstance::where('service_request_id', $s->service_request_id)
+            ->where('service_card_key', $card['key'])
+            ->where('kind', 'request')
+            ->where('status', 'open')
+            ->get()
+            ->contains(fn ($ci) => (bool) array_intersect($neededKeys, array_column($ci->components ?? [], 'key')));
     }
 
     /** Tahap tim berstatus "menunggu OPD" selama masih ada kartu permintaan terbuka. */

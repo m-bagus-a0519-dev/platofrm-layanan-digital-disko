@@ -20,10 +20,11 @@ export type FlowIssue = Issue & { node?: string };
 export interface Material { need: string; label: string; source: 'tim' | 'opd' | 'belum'; from?: string }
 export interface Unasked { need: string; label: string; teams: string[] }
 export interface Analysis {
-    roles: Record<string, 'check' | 'result'>;
+    roles: Record<string, 'check' | 'result' | 'team'>;
+    opd_roles?: Record<string, 'gate' | 'branch'>;
     materials: Record<string, Material[]>;
     unasked: Record<string, Unasked[]>;
-    segments: { source: string; close: string; teams: string[]; checked: boolean }[];
+    segments: { source: string; close: string; teams: string[]; opds?: string[]; checked: boolean }[];
 }
 
 /** Penanda Tim Verifikasi di daftar tim terpilih (bukan kode tim layanan). */

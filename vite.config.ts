@@ -10,6 +10,11 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
-    resolve: { alias: { '@': fileURLToPath(new URL('./resources/js', import.meta.url)) } },
+    resolve: {
+        alias: {
+            '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
+            '@modules': fileURLToPath(new URL('./modules', import.meta.url)),
+        },
+    },
     server: { watch: { ignored: ['**/storage/framework/views/**'] } },
 });

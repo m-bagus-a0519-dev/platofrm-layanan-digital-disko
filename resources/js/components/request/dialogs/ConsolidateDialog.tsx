@@ -7,9 +7,9 @@ import type { ActionOf, StageData } from '../types';
 export function ConsolidateDialog({ stage, action, onClose }: { stage: StageData; action: ActionOf<'consolidate'>; onClose: () => void }) {
     const form = useForm<{ title: string; file: File | null; link: string; note: string }>({ title: action.result_label, file: null, link: '', note: '' });
     return (
-        <FormDialog onClose={onClose} title="Konsolidasi dan kirim hasil resmi"
-            description={action.is_last ? 'Permohonan selesai setelah hasil ini dikirim.' : `Setelah ini fase "${action.next}" dimulai.`}
-            submitLabel="Kirim hasil resmi" processing={form.processing} disabled={!form.data.file && !form.data.link}
+        <FormDialog onClose={onClose} title="Susun dan kirim hasil akhir"
+            description={action.is_last ? 'Permohonan selesai setelah hasil ini dikirim.' : `Setelah ini bagian "${action.next}" dimulai.`}
+            submitLabel="Kirim hasil akhir" processing={form.processing} disabled={!form.data.file && !form.data.link}
             onSubmit={() => form.post(`/tahap/${stage.id}/consolidate`, { forceFormData: true, preserveScroll: true, onSuccess: onClose })}>
             <div className="space-y-4">
                 <Field label="Judul hasil" required error={form.errors.title}><Input value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} /></Field>

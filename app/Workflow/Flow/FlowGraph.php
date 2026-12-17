@@ -3,11 +3,11 @@
 namespace App\Workflow\Flow;
 
 /**
- * Gambar alur penyusun (definition.flow): kotak OPD, tim, Tim Verifikasi, dan garisnya. Kotak OPD di tengah membagi
- * gambar menjadi bagian berurutan (= fase mesin). Kelas ini hanya memeriksa bentuk gambar dan membaginya;
- * isi kotak (tugas, kebutuhan, formulir) urusan FlowNeeds dan FlowCompiler.
- *
- * Simpul: {id, kind: start|opd|end|team|verif, ...}. Garis: {from, to}.
+ * Gambar alur penyusun (definition.flow): kotak OPD, tim, Tim Verifikasi, dan garisnya.
+ * Sesuai docs/09:
+ * - Kotak OPD gerbang (dilewati semua jalur / cut vertex) membagi alur menjadi fase (status Jeda).
+ * - Kotak OPD cabang (hanya sebagian jalur) menjadi langkah tipe "opd" di fase yang sama.
+ * - Kotak Tim Verifikasi di awal segmen = periksa berkas, di ujung = hasil akhir, di tengah = tim biasa.
  */
 final class FlowGraph
 {
@@ -18,8 +18,14 @@ final class FlowGraph
 
     private array $prev = [];
 
-    /** @var list<array{source: string, close: string, teams: list<string>, check: ?string, result: ?string}> */
+    /** @var list<array{source: string, close: string, teams: list<string>, opds: list<string>, check: ?string, result: ?string}> */
     public array $segments = [];
+
+    /** @var array<string, 'check'|'result'|'team'> peran tiap kotak Tim Verifikasi */
+    public array $verifRoles = [];
+
+    /** @var array<string, 'gate'|'branch'> peran tiap kotak OPD di tengah alur */
+    public array $opdRoles = [];
 
     /** @var list<array{node?: string, message: string}> */
     public array $errors = [];
@@ -57,12 +63,33 @@ final class FlowGraph
 
             return;
         }
+        $this->classifyOpds();
         $this->split();
     }
 
     public function kind(string $id): string
     {
         return $this->nodes[$id]['kind'] ?? '';
+    }
+
+    /** Kode tim untuk kotak tim atau kotak Tim Verifikasi di tengah (VER). */
+    public function teamCode(string $id): string
+    {
+        if ($this->kind($id) === 'verif') {
+            return $this->nodes[$id]['team'] ?? 'VER';
+        }
+
+        return $this->nodes[$id]['team'] ?? '';
+    }
+
+    public function isGateOpd(string $id): bool
+    {
+        return ($this->opdRoles[$id] ?? null) === 'gate';
+    }
+
+    public function isTeamStage(string $id): bool
+    {
+        return $this->kind($id) === 'team' || ($this->kind($id) === 'verif' && ($this->verifRoles[$id] ?? null) === 'team');
     }
 
     /** @return list<string> */
@@ -77,11 +104,11 @@ final class FlowGraph
         return array_map('strval', array_values($this->prev[$id] ?? []));
     }
 
-    /** Indeks bagian tempat simpul tim/verifikasi berada. */
+    /** Indeks bagian tempat simpul berada. */
     public function segmentOf(string $id): ?int
     {
         foreach ($this->segments as $i => $s) {
-            if (in_array($id, $s['teams'], true) || $s['check'] === $id || $s['result'] === $id) {
+            if (in_array($id, $s['teams'], true) || in_array($id, $s['opds'], true) || $s['check'] === $id || $s['result'] === $id) {
                 return $i;
             }
         }
@@ -89,7 +116,7 @@ final class FlowGraph
         return null;
     }
 
-    /** Semua tim yang berjalan sebelum simpul ini: tim bagian terdahulu dan tim di jalur garis bagian sendiri. */
+    /** Semua kotak tim (termasuk Verifikasi di tengah) yang berjalan sebelum simpul ini. */
     public function teamsBefore(string $id): array
     {
         $seg = $this->segmentOf($id) ?? 0;
@@ -101,17 +128,82 @@ final class FlowGraph
         $stack = $this->prevOf($id);
         while ($stack) {
             $n = array_pop($stack);
-            if (isset($seen[$n]) || in_array($this->kind($n), ['start', 'opd'], true)) {
+            if (isset($seen[$n]) || $this->kind($n) === 'start' || $this->isGateOpd($n)) {
                 continue;
             }
             $seen[$n] = true;
-            if ($this->kind($n) === 'team') {
+            if ($this->isTeamStage($n)) {
                 $out[] = $n;
             }
             $stack = [...$stack, ...$this->prevOf($n)];
         }
 
         return array_values(array_unique($out));
+    }
+
+    /** Semua kotak OPD cabang yang berjalan sebelum simpul ini di segmen yang sama. */
+    public function branchOpdsBefore(string $id): array
+    {
+        $out = [];
+        $seen = [];
+        $stack = $this->prevOf($id);
+        while ($stack) {
+            $n = array_pop($stack);
+            if (isset($seen[$n]) || $this->kind($n) === 'start' || $this->isGateOpd($n)) {
+                continue;
+            }
+            $seen[$n] = true;
+            if ($this->kind($n) === 'opd' && ! $this->isGateOpd($n)) {
+                $out[] = $n;
+            }
+            $stack = [...$stack, ...$this->prevOf($n)];
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * Bedakan kotak OPD gerbang (dilewati semua jalur dari awal sampai akhir — cut vertex) dari kotak OPD cabang.
+     * Jalur yang belum ditarik garis ke "end" dianggap otomatis menuju "end" saat memeriksa keterjangkauan.
+     */
+    private function classifyOpds(): void
+    {
+        $start = $this->ofKind('start')[0];
+        $end = $this->ofKind('end')[0];
+        $reachable = $this->reachableFrom($start, null);
+        $aug = $this->next;
+        foreach ($reachable as $n) {
+            if ($n !== $start && $n !== $end && empty($this->next[$n])) {
+                $aug[$n][$end] = $end;
+            }
+        }
+        foreach ($this->ofKind('opd') as $o) {
+            if (! in_array($o, $reachable, true)) {
+                continue;
+            }
+            $without = $this->reachableFrom($start, $o, $aug);
+            $this->opdRoles[$o] = in_array($end, $without, true) ? 'branch' : 'gate';
+        }
+    }
+
+    private function reachableFrom(string $start, ?string $skip, ?array $adj = null): array
+    {
+        $adj ??= $this->next;
+        $seen = [$start => true];
+        $stack = [$start];
+        while ($stack) {
+            $cur = array_pop($stack);
+            foreach ($adj[$cur] ?? [] as $m) {
+                $m = (string) $m;
+                if ($m === $skip || isset($seen[$m])) {
+                    continue;
+                }
+                $seen[$m] = true;
+                $stack[] = $m;
+            }
+        }
+
+        return array_map('strval', array_keys($seen));
     }
 
     private function split(): void
@@ -124,15 +216,15 @@ final class FlowGraph
             [$work, $bounds] = $this->reach($source);
             foreach ($work as $n) {
                 if (isset($owner[$n])) {
-                    $this->error($n, 'Garis melompati kotak OPD: kotak ini dicapai dari dua sisi kotak OPD.');
+                    $this->error($n, 'Garis melompati kotak OPD gerbang: kotak ini dicapai dari dua sisi kotak OPD.');
 
                     return;
                 }
                 $owner[$n] = $source;
             }
-            $mids = array_values(array_filter($bounds, fn ($b) => $this->kind($b) === 'opd'));
-            if (count($mids) > 1 || ($mids && count($bounds) > 1) || ($mids && in_array($mids[0], $done, true))) {
-                $this->error($mids[0], 'Kotak OPD harus berurutan: semua jalur melewati kotak OPD yang sama, satu per satu.');
+            $mids = array_values(array_filter($bounds, fn ($b) => $this->isGateOpd($b)));
+            if (count($mids) > 1 || ($mids && in_array($mids[0], $done, true))) {
+                $this->error($mids[0], 'Kotak OPD gerbang harus berurutan satu per satu.');
 
                 return;
             }
@@ -140,8 +232,10 @@ final class FlowGraph
             $source = $mids[0] ?? null;
         }
         foreach ($this->ofKind('opd') as $o) {
-            if (! in_array($o, $done, true)) {
+            if (! $this->prev[$o]) {
                 $this->error($o, 'Kotak OPD ini belum punya garis masuk dari alur.');
+            } elseif (! in_array($o, $done, true) && ! isset($owner[$o])) {
+                $this->error($o, 'Kotak OPD ini tidak tersambung dari "OPD mengajukan".');
             }
         }
         foreach ($this->ofKind('team', 'verif') as $n) {
@@ -154,14 +248,14 @@ final class FlowGraph
         $this->checkClosing();
     }
 
-    /** Simpul kerja yang dicapai dari satu kotak OPD tanpa melewati kotak OPD lain, dan kotak batas yang disentuh. */
+    /** Simpul kerja yang dicapai dari satu kotak OPD gerbang tanpa melewati kotak OPD gerbang lain. */
     private function reach(string $source): array
     {
         $work = $bounds = [];
         $stack = array_values($this->next[$source]);
         while ($stack) {
             $n = (string) array_pop($stack);
-            if (in_array($this->kind($n), ['opd', 'end'], true)) {
+            if ($this->kind($n) === 'end' || $this->isGateOpd($n)) {
                 $bounds[$n] = $n;
             } elseif (! isset($work[$n])) {
                 $work[$n] = $n;
@@ -172,31 +266,51 @@ final class FlowGraph
         return [array_map('strval', array_values($work)), array_map('strval', array_values($bounds))];
     }
 
-    /** Kelompokkan isi bagian; Tim Verifikasi di awal = periksa berkas, sesudah tim = susun hasil akhir. */
+    /**
+     * Kelompokkan isi bagian:
+     * - Kotak OPD cabang → $seg['opds']
+     * - Kotak Tim Verifikasi: tepat setelah $source = 'check'; di ujung segmen (hanya keluar ke $close / kosong)
+     *   setelah minimal satu kotak tim/opd = 'result'; posisi lain di tengah = 'team' (tim biasa, docs/09 poin 2).
+     */
     private function addSegment(string $source, string $close, array $work): void
     {
-        $seg = ['source' => $source, 'close' => $close, 'teams' => [], 'check' => null, 'result' => null];
+        $seg = ['source' => $source, 'close' => $close, 'teams' => [], 'opds' => [], 'check' => null, 'result' => null];
         foreach ($work as $n) {
-            if ($this->kind($n) === 'team') {
+            $kind = $this->kind($n);
+            if ($kind === 'team') {
                 $seg['teams'][] = $n;
 
                 continue;
             }
-            $kinds = array_map(fn ($p) => $this->kind($p), $this->prevOf($n));
-            $role = in_array('team', $kinds, true) ? 'result' : ($this->prevOf($n) === [$source] ? 'check' : null);
-            if ($role === null || $seg[$role] !== null) {
-                $this->error($n, 'Tim Verifikasi hanya bisa sekali di awal (periksa berkas) dan sekali di akhir (hasil akhir) antara dua kotak OPD.');
+            if ($kind === 'opd') {
+                $seg['opds'][] = $n;
 
                 continue;
             }
-            $seg[$role] = $n;
+            // kind === 'verif'
+            $prevs = $this->prevOf($n);
+            $nexts = array_values($this->next[$n]);
+            $onlyToClose = empty(array_diff($nexts, [$close]));
+            $hasWorkBefore = (bool) array_filter($prevs, fn ($p) => $p !== $source);
+
+            if ($prevs === [$source] && $seg['check'] === null) {
+                $seg['check'] = $n;
+                $this->verifRoles[$n] = 'check';
+            } elseif ($hasWorkBefore && $onlyToClose && $seg['result'] === null) {
+                $seg['result'] = $n;
+                $this->verifRoles[$n] = 'result';
+            } else {
+                $seg['teams'][] = $n;
+                $this->verifRoles[$n] = 'team';
+            }
         }
         $order = array_flip(array_map('strval', array_keys($this->nodes)));
         usort($seg['teams'], fn ($a, $b) => $order[$a] <=> $order[$b]);
+        usort($seg['opds'], fn ($a, $b) => $order[$a] <=> $order[$b]);
         $this->segments[] = $seg;
     }
 
-    /** Setiap bagian butuh tim; semua jalurnya harus berakhir di penutup bagian (garis tidak diisi otomatis). */
+    /** Setiap bagian butuh minimal satu tim; bila ada Verifikasi hasil akhir, semua tim/opd mengarah ke sana. */
     private function checkClosing(): void
     {
         $last = count($this->segments) - 1;
@@ -204,20 +318,18 @@ final class FlowGraph
             if (! $s['teams']) {
                 $this->error($s['source'], 'Sesudah kotak OPD ini perlu minimal satu tim.');
             }
+            $allWork = [...$s['teams'], ...$s['opds']];
             if ($s['result']) {
-                foreach ($s['teams'] as $t) {
+                foreach ($allWork as $t) {
                     if (! $this->reaches($t, $s['result'])) {
                         $this->error($t, 'Sambungkan kotak ini ke Tim Verifikasi penyusun hasil akhir.');
                     }
-                }
-                if (array_diff(array_values($this->next[$s['result']]), [$s['close']])) {
-                    $this->error($s['result'], 'Sesudah hasil akhir hanya boleh ke kotak OPD berikutnya.');
                 }
             }
             if ($i === $last) {
                 continue; // jalur tanpa garis keluar tersambung otomatis ke "OPD menerima hasil"
             }
-            foreach (array_filter([...$s['teams'], $s['check'], $s['result']]) as $n) {
+            foreach (array_filter([...$allWork, $s['check'], $s['result']]) as $n) {
                 if (! $this->reaches($n, $s['close'])) {
                     $this->error($n, 'Sambungkan kotak ini sampai ke kotak OPD berikutnya.');
                 }

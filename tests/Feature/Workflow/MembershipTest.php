@@ -119,9 +119,10 @@ class MembershipTest extends WorkflowTestCase
     public function test_admin_website_hanya_melihat_paket(): void
     {
         $pkg = Package::where('code', 'uji-keamanan')->firstOrFail();
+        // docs/09 poin 6: admin website boleh mengubah tugas tim atas nama tim.
         $this->as('adminweb@spbe.test');
-        $this->get("/paket/{$pkg->id}")->assertOk()->assertInertia(fn (Assert $p) => $p->where('canEdit', false));
-        $this->put("/paket/{$pkg->id}", ['name' => 'Diubah'])->assertForbidden();
+        $this->get("/paket/{$pkg->id}")->assertOk()->assertInertia(fn (Assert $p) => $p->where('canEdit', true));
+        $this->put("/paket/{$pkg->id}", ['name' => $pkg->name])->assertRedirect();
     }
 
     public function test_superadmin_bertindak_tercatat_untuk_tim(): void

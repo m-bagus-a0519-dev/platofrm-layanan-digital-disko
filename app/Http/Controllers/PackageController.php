@@ -55,7 +55,7 @@ class PackageController extends Controller
         $team = Team::findOrFail($d['team_id']);
         abort_unless(Access::canManagePackage($request->user(), new Package(['team_id' => $team->id])), 403);
         $p = Package::create(['team_id' => $team->id, 'name' => $d['name'], 'code' => Str::slug($team->code.'-'.$d['name']).'-'.Str::lower(Str::random(4))]);
-        Activity::log(null, 'package_created', "Paket {$p->name} dibuat untuk {$team->name}.", true);
+        self::auditAs($request->user(), $team, fn () => Activity::log(null, 'package_created', "Tugas tim {$p->name} dibuat untuk {$team->name}.", true));
 
         return redirect("/paket/{$p->id}");
     }
@@ -104,7 +104,7 @@ class PackageController extends Controller
         }
 
         if (! ($d['is_active'] ?? true) && ($used = self::publishedUsers($package))) {
-            return back()->with('error', 'Paket masih dipakai layanan terbit ('.implode(', ', $used).'). Terbitkan versi layanan tanpa paket ini dulu.');
+            return back()->with('error', 'Tugas tim masih dipakai layanan terbit ('.implode(', ', $used).'). Terbitkan versi layanan tanpa tugas ini dulu.');
         }
         DB::transaction(function () use ($package, $d) {
             // Setiap simpanan menjadi versi paket baru; layanan terbit tetap memakai salinan saat terbit.
@@ -115,6 +115,42 @@ class PackageController extends Controller
                 $row = ['name' => $it['name'], 'description' => $it['description'] ?? null, 'catalog_source' => $it['catalog_source'] ?? null, 'fields' => $it['fields'] ?? [], 'position' => $i];
                 $item = ! empty($it['id']) ? tap(PackageItem::where('package_id', $package->id)->findOrFail($it['id']))->update($row) : PackageItem::create($row + ['package_id' => $package->id]);
                 $keepItems[] = $item->id;
+            }
+            // 8a: Kebutuhan jenis "catalog" otomatis disinkronkan ke PackageItem agar pilihan katalog & DecideItem berjalan mulus.
+            $needsUpdated = $d['needs'] ?? null;
+            if (is_array($needsUpdated)) {
+                $changed = false;
+                foreach ($needsUpdated as $ni => $need) {
+                    if (($need['kind'] ?? 'data') !== 'catalog') {
+                        continue;
+                    }
+                    $src = $need['catalog_source'] ?? CatalogOptions::DEFAULT;
+                    $existing = ! empty($need['legacy_item_id'])
+                        ? PackageItem::where('package_id', $package->id)->find($need['legacy_item_id'])
+                        : PackageItem::where('package_id', $package->id)->where('name', $need['label'])->first();
+                    if ($existing) {
+                        $existing->update(['name' => $need['label'], 'catalog_source' => $src]);
+                        $keepItems[] = $existing->id;
+                        if (($need['legacy_item_id'] ?? null) !== $existing->id) {
+                            $needsUpdated[$ni]['legacy_item_id'] = $existing->id;
+                            $changed = true;
+                        }
+                    } else {
+                        $created = PackageItem::create([
+                            'package_id' => $package->id,
+                            'name' => $need['label'],
+                            'catalog_source' => $src,
+                            'fields' => [['key' => 'catalog_app_id', 'label' => $need['label'], 'type' => 'catalog', 'required' => true]],
+                            'position' => count($keepItems),
+                        ]);
+                        $keepItems[] = $created->id;
+                        $needsUpdated[$ni]['legacy_item_id'] = $created->id;
+                        $changed = true;
+                    }
+                }
+                if ($changed) {
+                    $package->update(['needs' => array_values($needsUpdated)]);
+                }
             }
             // Item yang sudah dipakai permohonan tidak dihapus agar riwayat tetap utuh.
             PackageItem::where('package_id', $package->id)->whereNotIn('id', $keepItems)
@@ -127,9 +163,9 @@ class PackageController extends Controller
             }
             Card::where('package_id', $package->id)->whereNotIn('id', $keepCards)->delete();
         });
-        Activity::log(null, 'package_updated', "Paket {$package->name} diperbarui.", true);
+        self::auditAs($request->user(), $package->team, fn () => Activity::log(null, 'package_updated', "Tugas tim {$package->name} diperbarui.", true));
 
-        return back()->with('success', "Paket disimpan sebagai versi {$package->fresh()->version}. Layanan terbit memakai perubahan ini setelah admin website menerbitkan versi layanan berikutnya.");
+        return back()->with('success', "Tugas tim disimpan sebagai versi {$package->fresh()->version}. Layanan terbit memakai perubahan ini setelah admin website menerbitkan versi layanan berikutnya.");
     }
 
     /** Nama layanan terbit yang memakai paket ini. */
@@ -183,8 +219,24 @@ class PackageController extends Controller
             DocumentTemplate::create(['team_id' => $package->team_id, 'name' => $d['name'], 'path' => $path, 'original_name' => $file->getClientOriginalName()]);
             $msg = 'Template ditambahkan.';
         }
-        Activity::log(null, 'template', "Template \"{$d['name']}\" diunggah untuk {$package->team->name}.", true);
+        self::auditAs($request->user(), $package->team, fn () => Activity::log(null, 'template', "Template \"{$d['name']}\" diunggah untuk {$package->team->name}.", true));
 
         return back()->with('success', $msg);
+    }
+
+    /** Catat keterangan "oleh admin website/superadmin X untuk tim Y" bila diubah bukan oleh anggota tim itu. */
+    private static function auditAs(\App\Models\User $u, Team $team, callable $log): void
+    {
+        $own = in_array($team->id, $u->workTeamIds(), true);
+        if (! $own && $u->role === Role::AdminWeb) {
+            Activity::$onBehalf = "oleh admin website {$u->name} untuk {$team->name}";
+        } elseif (! $own && $u->isSuperadmin()) {
+            Activity::$onBehalf = "oleh superadmin {$u->name} untuk {$team->name}";
+        }
+        try {
+            $log();
+        } finally {
+            Activity::$onBehalf = null;
+        }
     }
 }

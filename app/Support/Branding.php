@@ -4,17 +4,20 @@ namespace App\Support;
 
 use App\Models\SiteSetting;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * Identitas portal (nama, subjudul, nama instansi, logo). Nilai dari site_settings, jatuh ke config('portal.branding').
- * Logo disimpan di disk privat dan dilayani lewat /branding/logo; SVG sengaja tidak diterima (bisa memuat skrip).
+ * Hasil Branding::data() disimpan di cache hingga diubah superadmin; logo disimpan di disk privat.
  */
 class Branding
 {
     public const KEYS = ['name', 'subtitle', 'institution'];
 
     private const LOGO_KEY = 'brand_logo';
+
+    private const CACHE_KEY = 'portal_branding';
 
     public static function get(string $key): string
     {
@@ -39,12 +42,17 @@ class Branding
     /** @return array{name: string, subtitle: string, institution: string, logo: string|null} */
     public static function data(): array
     {
-        return [
+        return Cache::rememberForever(self::CACHE_KEY, fn () => [
             'name' => self::get('name'),
             'subtitle' => self::get('subtitle'),
             'institution' => self::get('institution'),
             'logo' => self::logoUrl(),
-        ];
+        ]);
+    }
+
+    public static function clearCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
     }
 
     /** Simpan teks identitas. String kosong = kembali ke bawaan. */
@@ -58,6 +66,7 @@ class Branding
             }
         }
         SiteSetting::putMany($rows);
+        self::clearCache();
     }
 
     public static function saveLogo(UploadedFile $file): void
@@ -68,6 +77,7 @@ class Branding
         if ($old) {
             Storage::disk('local')->delete($old);
         }
+        self::clearCache();
     }
 
     public static function removeLogo(): void
@@ -76,5 +86,6 @@ class Branding
             Storage::disk('local')->delete($old);
         }
         SiteSetting::putMany([self::LOGO_KEY => null]);
+        self::clearCache();
     }
 }

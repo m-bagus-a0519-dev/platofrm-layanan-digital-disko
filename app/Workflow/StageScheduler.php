@@ -2,6 +2,7 @@
 
 namespace App\Workflow;
 
+use App\Events\Workflow\CardShown;
 use App\Events\Workflow\StageBecameReady;
 use App\Models\Activity;
 use App\Models\RequestPhase;
@@ -9,13 +10,12 @@ use App\Models\RequestStage;
 use App\Models\ServiceRequest;
 
 /**
- * Penjadwal tahap: memajukan tahap "menunggu" menjadi "siap" bila semua syarat "after"-nya selesai,
- * melewati tahap opsional yang tidak dipilih, dan menelusuri tahap-tahap yang menjadi syarat.
- * Inilah inti aturan berurutan/paralel; tidak ada aturan khusus layanan di sini.
+ * Penjadwal tahap: memajukan tahap "menunggu" menjadi "siap" (atau "menunggu OPD" untuk tahap cabang OPD)
+ * bila semua syarat "after"-nya selesai, melewati tahap opsional yang tidak dipilih, dan menelusuri tahap syarat.
  */
 class StageScheduler
 {
-    public function __construct(private RequestStatusResolver $status) {}
+    public function __construct(private RequestStatusResolver $status, private CardService $cards) {}
 
     /** Majukan tahap di fase berjalan sampai tidak ada lagi yang berubah, lalu perbarui status permohonan. */
     public function advance(ServiceRequest $r): void
@@ -53,6 +53,11 @@ class StageScheduler
             if ($s->optional && $s->selected === null && ! $verDone) {
                 continue; // tahap opsional menunggu klasifikasi Tim Verifikasi
             }
+            if ($s->type === 'opd') {
+                $this->openOpdStage($r, $s);
+
+                return true;
+            }
             $s->update(['status' => 'ready']);
             StageParts::ensure($s, $r); // bagian sub-tim ada sejak tahap siap, agar bisa ditunjuk dan dilihat sub-tim pemegangnya
             StageBecameReady::dispatch($r, $s);
@@ -61,6 +66,28 @@ class StageScheduler
         }
 
         return false;
+    }
+
+    /** Tahap cabang OPD (docs/09 poin 1): langsung masuk waiting_opd dan tampilkan formulirnya ke OPD. */
+    private function openOpdStage(ServiceRequest $r, RequestStage $s): void
+    {
+        $def = Definition::of($r->version)->stageDef($s->phase_key, $s->stage_key) ?? [];
+        $form = $def['form'] ?? [];
+        $comps = $form['components'] ?? [];
+        if (! $comps) {
+            $comps = [['key' => 'tanggapan', 'type' => 'note', 'label' => 'Tanggapan atau keterangan OPD', 'required' => true]];
+        }
+        CardService::setStatus($s, 'waiting_opd', ['started_at' => now()]);
+        $ci = $this->cards->instantiate($r, $s, null, [
+            'title' => $form['title'] ?? $s->name,
+            'description' => $form['description'] ?? null,
+            'kind' => 'request',
+            'components' => $comps,
+            'purpose' => 'opd_stage',
+            'service_card_key' => $form['key'] ?? ('f_'.$s->stage_key),
+        ]);
+        Activity::log($r, 'card_shown', "Menunggu OPD mengisi formulir \"{$ci->title}\" pada cabang \"{$s->name}\".");
+        CardShown::dispatch($r, $s, $ci);
     }
 
     /** Semua tahap di "after" sudah selesai atau dilewati. */

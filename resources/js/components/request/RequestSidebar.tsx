@@ -41,7 +41,7 @@ export function SummaryCard({ r }: { r: RequestDetail['request'] }) {
             <CardHeader title="Ringkasan" />
             <CardBody>
                 <KeyValueList items={[
-                    ['Fase', `${r.phase ?? '—'} (${r.phase_position ?? 1} dari ${r.phase_count})`],
+                    ['Bagian', `${r.phase ?? '—'} (${r.phase_position ?? 1} dari ${r.phase_count})`],
                     ['Kemajuan', `${r.progress}%`],
                     ['Perangkat Daerah', r.opd.name],
                     ['Diajukan', formatDateTime(r.submitted_at)],

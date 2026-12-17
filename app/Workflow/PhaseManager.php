@@ -48,6 +48,13 @@ class PhaseManager
         $mk(['stage_key' => Definition::verKey($pk), 'type' => 'verification', 'name' => $names['verification'], 'team_id' => $ver->id, 'package_id' => $verPkg, 'after' => []]);
         $keys = [Definition::verKey($pk)];
         foreach ($phase['stages'] ?? [] as $s) {
+            if (($s['type'] ?? 'team') === 'opd') {
+                $mk(['stage_key' => $s['key'], 'type' => 'opd', 'name' => $s['name'] ?? 'Menunggu OPD', 'team_id' => $ver->id,
+                    'package_id' => null, 'optional' => false, 'after' => Definition::resolveAfter($pk, $s['after'] ?? null)]);
+                $keys[] = $s['key'];
+
+                continue;
+            }
             $team = Team::where('code', $s['team'])->firstOrFail();
             $mk(['stage_key' => $s['key'], 'type' => 'team', 'name' => $s['name'] ?? $team->name, 'team_id' => $team->id,
                 'package_id' => Package::where('code', $s['package'] ?? '')->value('id'),

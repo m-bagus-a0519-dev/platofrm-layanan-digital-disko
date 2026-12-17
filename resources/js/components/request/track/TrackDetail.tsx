@@ -5,22 +5,22 @@ import type { TrackModel, TrackNode } from '@/lib/track';
 /** Detail satu tahap yang dipilih di progress bar: deskripsi, tim, waktu, dan tahap yang menunggu atau dilanjutkan. */
 
 const statusText: Record<string, string> = {
-    waiting: 'Belum giliran. Menunggu tahap sebelumnya selesai.',
+    waiting: 'Belum giliran. Menunggu langkah sebelumnya selesai.',
     ready: 'Syarat sudah terpenuhi dan siap dikerjakan tim.',
     in_progress: 'Sedang dikerjakan oleh tim.',
-    waiting_opd: 'Menunggu OPD melengkapi kartu yang diminta.',
+    waiting_opd: 'Menunggu OPD melengkapi formulir yang diminta.',
     review: 'Sedang ditinjau ulang setelah ada pertanyaan atau permintaan perbaikan.',
     done: 'Selesai dikerjakan.',
     skipped: 'Tidak diperlukan untuk permohonan ini.',
-    stopped: 'Dihentikan. Permohonan tidak lanjut melalui tahap ini.',
+    stopped: 'Dihentikan. Permohonan tidak lanjut melalui langkah ini.',
 };
 
 const kindText = (n: TrackNode, first: boolean) => {
     switch (n.kind) {
-        case 'start': return first ? 'Permohonan diajukan OPD dan masuk ke verifikasi berkas.' : 'Fase ini dibuka setelah fase sebelumnya selesai.';
-        case 'ver': return 'Tim Verifikasi memeriksa kelengkapan berkas sebelum tahap-tahap berikutnya dibuka.';
-        case 'kons': return 'Hasil seluruh tahap paralel di fase ini digabung menjadi hasil resmi.';
-        case 'gap': return 'Tahap masa jeda, dikerjakan setelah konsolidasi fase.';
+        case 'start': return first ? 'Permohonan diajukan OPD dan masuk ke verifikasi berkas.' : 'Bagian ini dibuka setelah bagian sebelumnya selesai.';
+        case 'ver': return 'Tim Verifikasi memeriksa kelengkapan berkas sebelum langkah-langkah berikutnya dibuka.';
+        case 'kons': return 'Hasil seluruh langkah di bagian ini digabung menjadi hasil akhir.';
+        case 'gap': return 'Langkah masa jeda, dikerjakan setelah bagian sebelumnya selesai.';
         default: return n.team ? `Dikerjakan oleh ${n.team}.` : '';
     }
 };
@@ -42,7 +42,7 @@ export function TrackDetail({ node, model, first }: { node: TrackNode; model: Tr
                 </div>
                 <p className="text-sm text-slate-700">{kindText(node, first)}</p>
                 <p className="text-sm text-slate-500">{statusText[node.status] ?? ''}</p>
-                {s?.package && <p className="text-xs text-slate-500">Paket: {s.package}</p>}
+                {s?.package && <p className="text-xs text-slate-500">Tugas tim: {s.package}</p>}
                 {s?.notice && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">{s.notice}</p>}
                 {s?.handover_note && <p className="rounded-lg bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200">Catatan serah terima: {s.handover_note}</p>}
             </div>

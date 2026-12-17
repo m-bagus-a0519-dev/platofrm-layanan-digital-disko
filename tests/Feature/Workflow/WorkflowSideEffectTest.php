@@ -44,11 +44,11 @@ class WorkflowSideEffectTest extends WorkflowTestCase
         $this->as('infra@spbe.test');
         $this->e->accept($this->st($r, 'dns'));
         $this->e->complete($this->st($r, 'dns'), null);
-        $this->assertSame(1, $this->unread('verifikasi@spbe.test', 'Siap dikonsolidasi'));
+        $this->assertSame(1, $this->unread('verifikasi@spbe.test', 'Siap kirim hasil akhir'));
 
         $this->as('verifikasi@spbe.test');
         $this->e->consolidate($this->st($r, 'f1.kons'), 'Konfirmasi', null, 'https://x.go.id', null);
-        $this->assertSame(1, $this->unread('opd.bappeda@spbe.test', 'Hasil resmi tersedia'));
+        $this->assertSame(1, $this->unread('opd.bappeda@spbe.test', 'Hasil akhir tersedia'));
     }
 
     public function test_pelaku_tidak_menerima_notifikasi_atas_tindakannya_sendiri(): void

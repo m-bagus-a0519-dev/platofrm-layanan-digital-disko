@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Eye, Save } from 'lucide-react';
 import { useState } from 'react';
 import { CardOptionsContext, type CardOptions } from '@/components/package/card-options';
@@ -17,10 +17,11 @@ import { Button } from '@/components/ui/button';
 import { PageHeader, Tabs } from '@/components/ui/misc';
 import AppLayout from '@/layouts/AppLayout';
 import { cn, tc } from '@/lib/utils';
+import type { SharedProps } from '@/types';
 
 /**
- * Editor tugas tim (U3, docs/07): kiri data yang dibutuhkan, tengah kotak tugas, kanan hasil kerja tim, bawah pembagian ke
- * sub-tim dan pratinjau. Formulir ke OPD, item, dan template ada di tab di bawahnya. Semua disimpan dalam satu permintaan.
+ * Editor tugas tim (model tunggal Kebutuhan + Hasil kerja — docs/09 poin 8).
+ * Tab lama (Formulir paket & Item pilihan) dibekukan di balik sakelar `editor_paket_lama` (bawaan nonaktif).
  */
 
 interface Props {
@@ -36,9 +37,12 @@ interface Props {
     usedIn: string[];
     canEdit: boolean;
     cardOptions: CardOptions;
+    catalogSources?: Record<string, string>;
 }
 
-export default function PackageEdit({ package: pkg, templates, usedIn, canEdit = true, cardOptions, availableOutputs, otherCards, usage, members }: Props) {
+export default function PackageEdit({ package: pkg, templates, usedIn, canEdit = true, cardOptions, catalogSources = {}, availableOutputs, otherCards, usage, members }: Props) {
+    const { features } = usePage<SharedProps>().props;
+    const legacyEditor = features.includes('editor_paket_lama');
     const [page, setPage] = useState<'tugas' | 'anggota'>('tugas');
     const [detail, setDetail] = useState<'kartu' | 'item' | 'template'>('kartu');
     const [name, setName] = useState(pkg.name);
@@ -51,13 +55,13 @@ export default function PackageEdit({ package: pkg, templates, usedIn, canEdit =
     const [cards, setCards] = useState<CardDef[]>(pkg.cards);
     const [dirty, setDirty] = useState(false);
     const mark = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setDirty(true); };
-    // Hasil kerja yang dihapus ikut dilepas dari bagian yang memegangnya.
     const setResultsAndParts = (r: WorkResult[]) => { setResults(r); setParts(parts.map((p) => ({ ...p, outputs: p.outputs.filter((k) => r.some((x) => x.key === k)) }))); setDirty(true); };
     const save = () => router.put(`/paket/${pkg.id}`, {
         name, description, is_active: active, items, cards, needs, parts,
         outputs: results.map(({ key, label, required, official }) => ({ key, label, required: !!required, official: !!official })),
     } as never, { preserveScroll: true, onSuccess: () => setDirty(false) });
     const readOnly = !canEdit;
+    const ownTemplates = templates.filter((t) => t.own !== false);
 
     return (
         <CardOptionsContext.Provider value={cardOptions}>
@@ -72,15 +76,15 @@ export default function PackageEdit({ package: pkg, templates, usedIn, canEdit =
                 {readOnly && (
                     <p className="flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200">
                         <Eye className="size-4 shrink-0 text-slate-500" />
-                        Hanya lihat. Tugas diubah oleh anggota {pkg.team.name}{' '}(atau pengelola tugas yang ditunjuk koordinatornya). Usulan perubahan disampaikan ke tim itu.
+                        Hanya lihat. Tugas diubah oleh anggota {pkg.team.name} (atau admin website atas nama tim).
                     </p>
                 )}
-                {usedIn.length > 0 && !readOnly && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Setiap simpanan menjadi versi baru. Layanan terbit tetap memakai versi saat terbit; perubahan berlaku setelah admin website menerbitkan versi layanan berikutnya. Tugas yang dipakai layanan terbit tidak bisa dinonaktifkan.</p>}
+                {usedIn.length > 0 && !readOnly && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Setiap simpanan menjadi versi baru. Layanan terbit tetap memakai versi saat terbit; perubahan berlaku setelah admin website menerbitkan versi layanan berikutnya.</p>}
                 <Tabs value={page} onChange={setPage} items={[{ value: 'tugas', label: 'Tugas tim' }, { value: 'anggota', label: 'Anggota' }]} />
                 {page === 'anggota' ? <MembersTab groups={members} canAssign={canEdit} /> : (
                     <>
                         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)]">
-                            <NeedsPanel needs={needs} available={availableOutputs} usage={usage} onChange={mark(setNeeds)} readOnly={readOnly} />
+                            <NeedsPanel needs={needs} available={availableOutputs} usage={usage} catalogSources={catalogSources} onChange={mark(setNeeds)} readOnly={readOnly} />
                             <TaskBox name={name} description={description} active={active} readOnly={readOnly} onName={mark(setName)} onDescription={mark(setDescription)} onActive={mark(setActive)} />
                             <ResultsPanel results={results} onChange={setResultsAndParts} readOnly={readOnly} />
                         </div>
@@ -88,14 +92,30 @@ export default function PackageEdit({ package: pkg, templates, usedIn, canEdit =
                             <PartsSection parts={parts} results={results} subteams={pkg.subteams} onChange={mark(setParts)} readOnly={readOnly} />
                             <div className="space-y-4"><FlowPreview usage={usage} needs={needs} name={name} /><OpdPreview cards={cards} results={results} /></div>
                         </div>
-                        <div className="min-w-0">
-                            <Tabs value={detail} onChange={setDetail} items={[{ value: 'kartu', label: 'Formulir ke OPD', count: cards.length }, { value: 'item', label: 'Item pilihan OPD', count: items.length }, { value: 'template', label: 'Template dokumen', count: templates.filter((t) => t.own !== false).length }]} />
-                            <div className="mt-5">
-                                {detail === 'kartu' && <CardsTab cards={cards} onChange={mark(setCards)} templates={templates} team={pkg.team} otherCards={canEdit ? otherCards : []} readOnly={readOnly} />}
-                                {detail === 'item' && <fieldset disabled={readOnly}><ItemsTab items={items} onChange={mark(setItems)} /></fieldset>}
-                                {detail === 'template' && <TemplatesTab pkgId={pkg.id} templates={templates.filter((t) => t.own !== false)} readOnly={readOnly} />}
-                            </div>
-                        </div>
+                        {legacyEditor ? (
+                            <details className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                                <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+                                    Editor paket lama <span className="font-normal text-slate-500">(Kartu: {cards.length} · Item: {items.length} · Template: {ownTemplates.length})</span>
+                                </summary>
+                                <div className="mt-4">
+                                    <Tabs value={detail} onChange={setDetail} items={[{ value: 'kartu', label: 'Formulir ke OPD', count: cards.length }, { value: 'item', label: 'Item pilihan OPD', count: items.length }, { value: 'template', label: 'Template dokumen', count: ownTemplates.length }]} />
+                                    <div className="mt-5">
+                                        {detail === 'kartu' && <CardsTab cards={cards} onChange={mark(setCards)} templates={templates} team={pkg.team} otherCards={canEdit ? otherCards : []} readOnly={readOnly} />}
+                                        {detail === 'item' && <fieldset disabled={readOnly}><ItemsTab items={items} onChange={mark(setItems)} /></fieldset>}
+                                        {detail === 'template' && <TemplatesTab pkgId={pkg.id} templates={ownTemplates} readOnly={readOnly} />}
+                                    </div>
+                                </div>
+                            </details>
+                        ) : (
+                            <details className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                                <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+                                    Template dokumen tim <span className="font-normal text-slate-500">({ownTemplates.length})</span>
+                                </summary>
+                                <div className="mt-4">
+                                    <TemplatesTab pkgId={pkg.id} templates={ownTemplates} readOnly={readOnly} />
+                                </div>
+                            </details>
+                        )}
                     </>
                 )}
             </div>

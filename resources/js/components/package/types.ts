@@ -22,7 +22,7 @@ export const move = <T,>(arr: T[], i: number, d: number) => {
 export const patchAt = <T,>(arr: T[], i: number, patch: Partial<T>) => arr.map((x, n) => (n === i ? { ...x, ...patch } : x));
 
 /** Kebutuhan tugas tim: apa yang dibutuhkan, bukan dari siapa. `from` = rujukan hasil kerja tim lain yang dipilih ("kodepaket:kunci"). */
-export interface NeedDef { key: string; label: string; from?: string | null }
+export interface NeedDef { key: string; label: string; from?: string | null; kind?: 'data' | 'catalog'; catalog_source?: string | null; when?: 'submission' | 'stage_start' | null; legacy_item_id?: number | null }
 /** Hasil kerja tim. `official` = untuk OPD (lampiran hasil resmi); selain itu untuk tim lain. `used_by` = tugas tim lain yang membutuhkannya. */
 export interface WorkResult { key: string; label: string; required?: boolean; official?: boolean; used_by?: string[] }
 /** Bagian tugas yang dibagi ke sub-tim: sub-tim pemegang dan hasil kerja yang dihasilkannya. */

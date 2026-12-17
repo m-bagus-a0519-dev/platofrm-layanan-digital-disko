@@ -106,6 +106,12 @@ class WorkflowEngine
         app(Actions\SkipPart::class)->handle($s, $partKey, $reason);
     }
 
+    /** Koordinator melewati langkah opsional (docs/09 poin 3), wajib alasan. */
+    public function skipStage(RequestStage $s, string $reason): void
+    {
+        app(Actions\SkipStage::class)->handle($s, $reason);
+    }
+
     /** @param  int[]  $userIds */
     public function designate(RequestStage $s, ?string $partKey, array $userIds): void
     {

@@ -23,6 +23,7 @@ export interface SharedProps {
     auth: { user: AuthUser; nav: NavItem[]; demo_accounts?: DemoAccount[] } | null;
     notifications: { unread: number; latest: NotificationItem[] } | null;
     features: string[];
+    slots?: Record<string, { component: string; props: Record<string, unknown> }[]>;
     upload: { max_kb: number; label: string; types: Record<string, string[]> };
     flash: { success?: string | null; error?: string | null };
     errors: Record<string, string>;

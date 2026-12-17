@@ -2,22 +2,17 @@
 
 namespace App\Providers;
 
+use App\Modules\ModuleRegistry;
 use Illuminate\Support\ServiceProvider;
 
-/** Pendaftaran layanan aplikasi. Event dan listener mesin alur ditemukan otomatis dari app/Listeners. */
+/** Pendaftaran layanan aplikasi dan pemindaian modul (docs/08). Event/listener alur ditemukan otomatis dari app/Listeners. */
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        ModuleRegistry::register($this->app);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         //

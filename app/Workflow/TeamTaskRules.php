@@ -17,6 +17,10 @@ final class TeamTaskRules
         return [
             'needs' => 'array|max:40', 'needs.*.key' => 'required|alpha_dash|max:60|distinct', 'needs.*.label' => 'required|string|max:200',
             'needs.*.from' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9_-]+:[A-Za-z0-9_-]+$/'],
+            'needs.*.kind' => 'nullable|in:data,catalog',
+            'needs.*.catalog_source' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Support\CatalogOptions::SOURCES))],
+            'needs.*.when' => 'nullable|in:submission,stage_start',
+            'needs.*.legacy_item_id' => 'nullable|integer',
             'parts' => 'array|max:20', 'parts.*.key' => 'required|alpha_dash|max:60|distinct', 'parts.*.name' => 'required|string|max:200',
             'parts.*.team_id' => 'required|integer', 'parts.*.outputs' => 'array', 'parts.*.outputs.*' => 'string|max:60',
         ];

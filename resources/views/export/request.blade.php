@@ -79,12 +79,12 @@
     <dt>Status</dt><dd>{{ $requestStatus }} ({{ $r['progress'] }}%)</dd>
     <dt>Diajukan</dt><dd>{{ $fmt($r['submitted_at']) }}</dd>
     @if ($r['completed_at'])<dt>Ditutup</dt><dd>{{ $fmt($r['completed_at']) }}</dd>@endif
-    <dt>Fase</dt><dd>{{ collect($d['phases'])->map(fn ($p) => $p['position'].'. '.$p['name'])->implode('; ') }}</dd>
+    <dt>Bagian alur</dt><dd>{{ collect($d['phases'])->map(fn ($p) => $p['position'].'. '.$p['name'])->implode('; ') }}</dd>
 </dl>
 
-<h2>Tahap</h2>
+<h2>Langkah</h2>
 <table>
-    <thead><tr><th>Fase</th><th>Tahap</th><th>Tim</th><th>Status</th><th>Mulai</th><th>Selesai</th></tr></thead>
+    <thead><tr><th>Bagian</th><th>Langkah</th><th>Tim</th><th>Status</th><th>Mulai</th><th>Selesai</th></tr></thead>
     <tbody>
     @foreach ($d['stages'] as $s)
         <tr>
@@ -119,7 +119,7 @@
 @endforeach
 @endif
 
-<h2>Kartu dan isian</h2>
+<h2>Formulir dan isian</h2>
 @forelse ($d['cards'] as $c)
     <div class="card">
         <h3>{{ $c['title'] }}</h3>
@@ -141,10 +141,10 @@
         @endif
     </div>
 @empty
-    <p class="muted">Tidak ada kartu.</p>
+    <p class="muted">Tidak ada formulir.</p>
 @endforelse
 
-<h2>Hasil resmi</h2>
+<h2>Hasil akhir</h2>
 @forelse ($d['results'] as $res)
     <div class="card">
         <h3>{{ $res['title'] }}</h3>
@@ -154,7 +154,7 @@
         @if ($res['note'])<p style="margin:6px 0 0">{{ $res['note'] }}</p>@endif
     </div>
 @empty
-    <p class="muted">Belum ada hasil resmi.</p>
+    <p class="muted">Belum ada hasil akhir.</p>
 @endforelse
 
 @if (! $isOpd && count($d['inquiries']))
@@ -181,7 +181,7 @@
 
 <footer>
     Diekspor {{ $fmt($at) }} oleh {{ $by->name }} ({{ $by->role->label() }}).
-    Lampiran ada di folder <code>lampiran/</code> dan hasil resmi di folder <code>hasil/</code> di dalam berkas ZIP ini.
+    Lampiran ada di folder <code>lampiran/</code> dan hasil akhir di folder <code>hasil/</code> di dalam berkas ZIP ini.
 </footer>
 </main>
 </body>

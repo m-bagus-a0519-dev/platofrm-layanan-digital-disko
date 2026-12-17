@@ -25,6 +25,7 @@ final class PackagePresenter
             'usage' => TaskUsage::for($package, $needs),
             'members' => self::members($package),
             'cardOptions' => ComponentRules::options(),
+            'catalogSources' => CatalogOptions::SOURCES,
             'package' => [
                 'id' => $package->id, 'code' => $package->code, 'name' => $package->name, 'description' => $package->description, 'is_active' => $package->is_active,
                 'version' => $package->version, 'outputs' => self::outputs($package), 'inputs' => $package->inputs ?? [],

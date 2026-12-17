@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Http\Controllers\AuthController;
 use App\Models\FeatureSwitch;
+use App\Modules\Slots;
 use App\Support\Access;
 use App\Support\Branding;
 use App\Support\Uploads;
@@ -43,7 +44,12 @@ class HandleInertiaRequests extends Middleware
                     'id' => $n->id, 'read' => (bool) $n->read_at, 'created_at' => $n->created_at->toIso8601String(),
                 ] + $n->data)->values(),
             ] : null,
-            'features' => fn () => FeatureSwitch::where('status', 'active')->pluck('key'),
+            'features' => fn () => FeatureSwitch::activeKeys(),
+            'slots' => fn () => Slots::resolveAll([
+                'user' => $u,
+                'path' => $request->path(),
+                'params' => $request->route()?->parameters() ?? [],
+            ]),
             'upload' => fn () => ['max_kb' => Uploads::maxKb(), 'label' => Uploads::label(), 'types' => config('workflow.upload_types')],
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),

@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
-import { Bot, Columns3, Download, GitBranch, LayoutList, PlayCircle, Rocket, Save, Upload, Workflow } from 'lucide-react';
+import { Columns3, Download, GitBranch, LayoutList, PlayCircle, Rocket, Save, Upload, Workflow } from 'lucide-react';
 import { useRef } from 'react';
+import { Slot } from '@/components/Slot';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, formatDate } from '@/lib/utils';
@@ -9,11 +10,11 @@ import { cn, formatDate } from '@/lib/utils';
  * Kepala penyusun: judul dan status versi, pilihan tampilan (alur / kartu layanan; kolom / diagram), versi,
  * uji jalan, ekspor, panduan AI, impor, simpan, terbitkan. Label "Belum disimpan" selalu memakan tempat (U-7).
  */
-export function BuilderToolbar({ service, version, versions, name, dirty, readOnly, issueCount, view, onView, mode, onMode, diagramOn, onTestRun, onSave, onPublish, aiGuide = false }: {
+export function BuilderToolbar({ service, version, versions, name, dirty, readOnly, issueCount, view, onView, mode, onMode, diagramOn, onTestRun, onSave, onPublish }: {
     service: { id: number }; version: { id: number; number: number; status: string }; versions: { id: number; number: number; status: string; published_at?: string | null }[];
     name: string; dirty: boolean; readOnly: boolean; issueCount: number;
     view: 'alur' | 'kartu'; onView: (v: 'alur' | 'kartu') => void; mode: 'kolom' | 'diagram'; onMode: (m: 'kolom' | 'diagram') => void; diagramOn: boolean;
-    onTestRun: () => void; onSave: () => void; onPublish: () => void; aiGuide?: boolean;
+    onTestRun: () => void; onSave: () => void; onPublish: () => void;
 }) {
     const fileRef = useRef<HTMLInputElement>(null);
     const base = `/penyusun/${service.id}/versi/${version.id}`;
@@ -32,7 +33,7 @@ export function BuilderToolbar({ service, version, versions, name, dirty, readOn
             <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-lg bg-slate-200/70 p-0.5">
                     <button onClick={() => onView('alur')} className={seg(view === 'alur')}><Workflow className="size-4" /> Alur</button>
-                    <button onClick={() => onView('kartu')} className={seg(view === 'kartu')}><LayoutList className="size-4" /> Kartu layanan</button>
+                    <button onClick={() => onView('kartu')} className={seg(view === 'kartu')}><LayoutList className="size-4" /> Formulir layanan</button>
                 </div>
                 <div className={cn('mr-auto flex rounded-lg bg-slate-200/70 p-0.5', view !== 'alur' && 'invisible')}>
                     {diagramOn && <button onClick={() => onMode('diagram')} className={seg(mode === 'diagram')}><GitBranch className="size-4" /> Editor diagram</button>}
@@ -43,7 +44,7 @@ export function BuilderToolbar({ service, version, versions, name, dirty, readOn
                 </select>
                 <Button variant="secondary" size="md" onClick={onTestRun}><PlayCircle /> Uji jalan</Button>
                 <a href={`${base}/ekspor`} className={linkBtn}><Download className="size-4" /> Ekspor</a>
-                {aiGuide && <a href={`${base}/panduan-ai`} title="Panduan untuk AI berisi tim, paket, dan versi ini. Simpan draf dulu agar perubahan terbaru ikut." className={linkBtn}><Bot className="size-4" /> Panduan AI</a>}
+                <Slot name="builder.toolbar" />
                 {readOnly ? (
                     <Button onClick={() => router.post(`${base}/draf`)}>Buat draf dari versi ini</Button>
                 ) : (

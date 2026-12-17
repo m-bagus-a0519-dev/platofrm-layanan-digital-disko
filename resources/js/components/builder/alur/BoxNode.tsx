@@ -1,5 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Building2, ShieldCheck, X } from 'lucide-react';
+import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import type { BoxKind } from './types';
 
@@ -8,7 +9,7 @@ export interface BoxData extends Record<string, unknown> {
 }
 
 /** Satu kotak di kanvas alur. Merah = belum punya garis masuk atau ada masalah; angka = kebutuhan belum ditanyakan. */
-export function BoxNode({ data, selected }: NodeProps<Node<BoxData>>) {
+export const BoxNode = memo(function BoxNode({ data, selected }: NodeProps<Node<BoxData>>) {
     const opd = data.kind === 'start' || data.kind === 'opd' || data.kind === 'end';
     return (
         <div className={cn('relative w-48 rounded-xl px-3 py-2.5 text-left shadow-soft ring-2',
@@ -34,4 +35,4 @@ export function BoxNode({ data, selected }: NodeProps<Node<BoxData>>) {
             {data.kind !== 'end' && <Handle type="source" position={Position.Right} className="!size-3" />}
         </div>
     );
-}
+});

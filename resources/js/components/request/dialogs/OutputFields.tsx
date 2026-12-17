@@ -12,10 +12,10 @@ export function OutputFields({ outputs, files, links, errors, onFile, onLink }: 
 }) {
     return (
         <section className="space-y-3 rounded-xl bg-emerald-50/60 p-4 ring-1 ring-emerald-200">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><FileCheck2 className="size-3.5" /> Keluaran tahap ini</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><FileCheck2 className="size-3.5" /> Hasil kerja tim</p>
             {outputs.map((o) => (
                 <Field key={o.key} label={o.label} required={o.required} error={errors[`outputs.${o.key}`] ?? errors[`output_links.${o.key}`]}
-                    hint={o.official ? 'Ikut hasil resmi sebagai lampiran teknis dan terbaca OPD setelah hasil terbit.' : 'Untuk tim yang membutuhkannya; tidak terlihat OPD.'}>
+                    hint={o.official ? 'Ikut hasil akhir sebagai lampiran dan terbaca OPD setelah hasil terbit.' : 'Untuk tim yang membutuhkannya; tidak terlihat OPD.'}>
                     <div className="space-y-2">
                         <FileInput file={files[o.key] ?? null} onFile={(f) => onFile(o.key, f)} />
                         <Input type="url" placeholder="atau tautan (https://)" value={links[o.key] ?? ''} onChange={(e) => onLink(o.key, e.target.value)} />

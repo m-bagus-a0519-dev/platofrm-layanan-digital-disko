@@ -11,7 +11,7 @@ import { uniqueKey, type WorkResult } from './types';
 export function ResultsPanel({ results, onChange, readOnly }: { results: WorkResult[]; onChange: (r: WorkResult[]) => void; readOnly: boolean }) {
     return (
         <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-600">Hasil kerja tim</h3>
+            <h3 className="text-sm font-semibold text-slate-600">Hasil kerja tim <span className="text-xs font-normal text-slate-500">(opsional)</span></h3>
             <Group title="Untuk OPD" tone="text-orange-800" official results={results} onChange={onChange} readOnly={readOnly}
                 hint="Ikut hasil resmi sebagai lampiran dan terbaca OPD." />
             <Group title="Untuk tim lain" tone="text-sky-800" official={false} results={results} onChange={onChange} readOnly={readOnly}

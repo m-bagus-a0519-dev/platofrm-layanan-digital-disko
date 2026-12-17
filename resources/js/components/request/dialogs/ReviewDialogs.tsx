@@ -9,11 +9,11 @@ import type { ActionOf, StageData } from '../types';
 export function SendBackDialog({ stage, action, onClose }: { stage: StageData; action: ActionOf<'send_back'>; onClose: () => void }) {
     const form = useForm({ target: action.targets[0]?.key ?? '', note: '' });
     return (
-        <FormDialog onClose={onClose} title="Kembalikan ke tahap sebelumnya" description="Tim sebelumnya memutuskan: masalah tidak valid, diperbaiki sendiri, atau perlu data dari OPD."
+        <FormDialog onClose={onClose} title="Kembalikan ke langkah sebelumnya" description="Tim sebelumnya memutuskan: masalah tidak valid, diperbaiki sendiri, atau perlu data dari OPD."
             submitLabel="Kirim untuk ditinjau" processing={form.processing} disabled={!form.data.note.trim()}
             onSubmit={() => form.post(`/tahap/${stage.id}/send-back`, { preserveScroll: true, onSuccess: onClose })}>
             <div className="space-y-4">
-                <Field label="Tahap tujuan">
+                <Field label="Langkah tujuan">
                     <Select value={form.data.target} onChange={(e) => form.setData('target', e.target.value)}>
                         {action.targets.map((t) => <option key={t.key} value={t.key}>{t.name} — {t.team}</option>)}
                     </Select>
@@ -27,7 +27,7 @@ export function SendBackDialog({ stage, action, onClose }: { stage: StageData; a
 const decisions = [
     { value: 'invalid', label: 'Masalah tidak valid', description: 'Tim yang mengembalikan melanjutkan pekerjaannya.' },
     { value: 'fixed', label: 'Valid, diperbaiki sendiri', description: 'Anda sudah memperbaiki; tim yang mengembalikan melanjutkan.' },
-    { value: 'need_opd', label: 'Valid, perlu data dari OPD', description: 'OPD menerima kartu klarifikasi; Anda menunggu jawabannya.' },
+    { value: 'need_opd', label: 'Valid, perlu data dari OPD', description: 'OPD menerima formulir klarifikasi; Anda menunggu jawabannya.' },
 ];
 
 export function ReviewDialog({ stage, onClose }: { stage: StageData; onClose: () => void }) {

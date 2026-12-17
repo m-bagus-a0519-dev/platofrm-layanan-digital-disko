@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 // Logo portal: publik karena tampil di halaman masuk.
 Route::get('/branding/logo', [BrandingController::class, 'logo']);
+Route::get('/manifest.webmanifest', [BrandingController::class, 'manifest']);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'show'])->name('login');
@@ -57,6 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/tahap/{stage}/draf', [StagePartController::class, 'draft']);
     Route::post('/tahap/{stage}/bagian/{part}/selesai', [StagePartController::class, 'complete']);
     Route::post('/tahap/{stage}/bagian/{part}/lewati', [StagePartController::class, 'skip']);
+    Route::post('/tahap/{stage}/lewati', [StagePartController::class, 'skipStage']);
     Route::post('/tahap/{stage}/{action}', [StageController::class, 'act'])
         ->whereIn('action', ['verify', 'return', 'reject', 'accept', 'show-card', 'message', 'complete', 'send-back', 'resolve-review', 'dismiss-notice', 'consolidate', 'reassign']);
     Route::post('/item/{item}/keputusan', [StageController::class, 'decideItem']);
@@ -100,8 +102,6 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin_web')->prefix('penyusun')->group(function () {
         Route::get('/', [ServiceBuilderController::class, 'index']);
         Route::post('/', [ServiceBuilderController::class, 'store']);
-        Route::get('/panduan-ai', [ServiceBuilderController::class, 'aiGuide'])->middleware('feature:panduan_ai');
-        Route::get('/{service}/versi/{version}/panduan-ai', [ServiceBuilderController::class, 'aiGuideForVersion'])->middleware('feature:panduan_ai');
         Route::get('/{service}/versi/{version}', [ServiceBuilderController::class, 'edit']);
         Route::put('/{service}/versi/{version}', [ServiceBuilderController::class, 'update']);
         Route::post('/{service}/versi/{version}/periksa', [ServiceBuilderController::class, 'check']);

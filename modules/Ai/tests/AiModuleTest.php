@@ -1,18 +1,20 @@
 <?php
 
-namespace Tests\Feature;
+namespace Modules\Ai\Tests;
 
 use App\Models\Opd;
 use App\Models\Package;
+use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Models\Team;
 use App\Models\User;
+use App\Modules\Slots;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** Panduan AI dari penyusun: isi mengikuti data terkini, hanya struktur (tanpa data permohonan), hanya untuk penyusun. */
-class AiGuideTest extends TestCase
+/** Uji modul M1 (modules/Ai): isolasi saat sakelar mati, panduan dinamis saat nyala, dan batas privasi data. */
+class AiModuleTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -26,7 +28,6 @@ class AiGuideTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->switchOn('panduan_ai');
         $this->withoutVite();
     }
 
@@ -35,29 +36,28 @@ class AiGuideTest extends TestCase
         return User::where('email', $email)->firstOrFail();
     }
 
-    private function guide(string $url = '/penyusun/panduan-ai'): string
+    public function test_saat_sakelar_mati_rute_404_dan_slot_kosong(): void
     {
-        $res = $this->actingAs($this->u('adminweb@spbe.test'))->get($url);
-        $res->assertOk();
-
-        return $res->streamedContent();
+        $admin = $this->u('adminweb@spbe.test');
+        $this->actingAs($admin)->get('/penyusun/panduan-ai')->assertNotFound();
+        $this->actingAs($admin)->get('/penyusun/1/versi/1/panduan-ai')->assertNotFound();
+        $this->assertSame([], Slots::resolve('services.index.actions', ['user' => $admin, 'path' => 'penyusun']));
     }
 
-    public function test_daftar_tim_dan_paket_mengikuti_data_terkini(): void
+    public function test_saat_sakelar_aktif_panduan_mengikuti_data_terkini_dan_bebas_data_sensitif(): void
     {
+        $this->switchOn('modul_ai');
+        $admin = $this->u('adminweb@spbe.test');
         $team = Team::where('code', 'PSE')->firstOrFail();
         Package::create(['team_id' => $team->id, 'code' => 'pse-perubahan', 'name' => 'Perubahan data PSE', 'is_active' => true]);
-        $md = $this->guide();
 
+        $res = $this->actingAs($admin)->get('/penyusun/panduan-ai')->assertOk();
+        $md = $res->streamedContent();
         $this->assertStringContainsString('`KIUF-FUNGSI`', $md);
-        $this->assertStringContainsString('`uji-fungsi`', $md);
         $this->assertStringContainsString('`pse-perubahan` — Perubahan data PSE', $md);
         $this->assertStringContainsString('"format": "portal-spbe/layanan-dinas"', $md);
-    }
 
-    public function test_tidak_memuat_data_permohonan_atau_opd(): void
-    {
-        $md = $this->guide();
+        // Tidak boleh memuat data permohonan, nama OPD, atau email pengguna.
         foreach (ServiceRequest::all() as $r) {
             $this->assertStringNotContainsString($r->ticket_no, $md);
             $this->assertStringNotContainsString($r->title, $md);
@@ -68,17 +68,21 @@ class AiGuideTest extends TestCase
         foreach (User::pluck('email') as $email) {
             $this->assertStringNotContainsString($email, $md);
         }
+
+        // Versi tertentu menyertakan draf & slot builder.toolbar aktif.
+        $svc = Service::with('versions')->firstOrFail();
+        $ver = $svc->versions->first();
+        $verMd = $this->actingAs($admin)->get("/penyusun/{$svc->id}/versi/{$ver->id}/panduan-ai")->assertOk()->streamedContent();
+        $this->assertStringContainsString('Draf yang sedang disusun', $verMd);
+
+        $slots = Slots::resolve('builder.toolbar', ['user' => $admin, 'params' => ['service' => $svc, 'version' => $ver]]);
+        $this->assertCount(1, $slots);
+        $this->assertSame('modul::ai/GuideButton', $slots[0]['component']);
     }
 
-    public function test_versi_tertentu_menyertakan_drafnya(): void
+    public function test_hak_akses_hanya_admin_web_dan_superadmin(): void
     {
-        $md = $this->guide('/penyusun/1/versi/1/panduan-ai');
-        $this->assertStringContainsString('Draf yang sedang disusun', $md);
-        $this->assertStringContainsString('"phases"', $md);
-    }
-
-    public function test_hanya_penyusun(): void
-    {
+        $this->switchOn('modul_ai');
         $this->actingAs($this->u('opd.bkd@spbe.test'))->get('/penyusun/panduan-ai')->assertForbidden();
         $this->actingAs($this->u('ids@spbe.test'))->get('/penyusun/panduan-ai')->assertForbidden();
         $this->actingAs($this->u('superadmin@spbe.test'))->get('/penyusun/panduan-ai')->assertOk();

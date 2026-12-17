@@ -45,7 +45,7 @@ export const requestStatus: Record<string, { label: string; tone: Tone }> = {
     verifikasi: { label: 'Verifikasi berkas', tone: 'violet' },
     perbaikan: { label: 'Perbaikan berkas', tone: 'amber' },
     diproses: { label: 'Diproses tim', tone: 'brand' },
-    jeda: { label: 'Jeda: menunggu OPD membuka fase', tone: 'amber' },
+    jeda: { label: 'Jeda: menunggu OPD melanjutkan', tone: 'amber' },
     selesai: { label: 'Selesai', tone: 'green' },
     ditolak: { label: 'Ditolak', tone: 'red' },
     dibatalkan: { label: 'Dibatalkan', tone: 'slate' },
@@ -81,7 +81,7 @@ export const toneDot: Record<Tone, string> = {
 };
 
 export const showWhenLabel: Record<string, string> = {
-    submission: 'Saat pengajuan', stage_start: 'Saat tahap mulai', manual: 'Dimunculkan manual', complete: 'Saat tahap selesai',
+    submission: 'Saat pengajuan', stage_start: 'Saat langkah mulai', manual: 'Dimunculkan manual', complete: 'Saat langkah selesai',
 };
 export const componentLabel: Record<string, string> = {
     note: 'Isian panjang', text: 'Isian singkat', upload: 'Unggah file', choice: 'Pilih satu', multi: 'Pilih beberapa',

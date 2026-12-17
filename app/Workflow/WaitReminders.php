@@ -4,6 +4,7 @@ namespace App\Workflow;
 
 use App\Models\Activity;
 use App\Models\RequestPhase;
+use App\Models\RequestStage;
 use App\Models\Team;
 use Illuminate\Support\Carbon;
 
@@ -44,6 +45,21 @@ final class WaitReminders
             if ($remind > 0 && $days >= $remind && (! $phase->reminded_at || $phase->reminded_at->diffInDays(now(), true) >= $remind)) {
                 Notifier::opd($r, "Pengingat: {$phase->name}", "Permohonan {$r->ticket_no} menunggu Anda membuka fase \"{$phase->name}\". Buka halaman permohonan saat Anda siap.");
                 $phase->update(['reminded_at' => now()]);
+                $out['reminded']++;
+            }
+        }
+
+        // Pengingat untuk langkah cabang OPD yang sedang menunggu (docs/09 poin 1).
+        $opdStages = RequestStage::with('request.version')->where('type', 'opd')->where('status', 'waiting_opd')
+            ->whereHas('request', fn ($q) => $q->whereNotIn('status', ['selesai', 'ditolak', 'dibatalkan', 'tidak_dilanjutkan']))->get();
+        foreach ($opdStages as $st) {
+            $r = $st->request;
+            $def = Definition::of($r->version)->stageDef($st->phase_key, $st->stage_key) ?? [];
+            $remind = (int) ($def['wait']['remind_days'] ?? config('workflow.wait.remind_days'));
+            $since = Carbon::parse($st->waiting_since ?? $st->started_at ?? $st->created_at);
+            $days = (int) $since->diffInDays(now(), true);
+            if ($remind > 0 && $days >= $remind) {
+                Notifier::opd($r, "Pengingat: {$st->name}", "Permohonan {$r->ticket_no} menunggu Anda melengkapi formulir \"{$st->name}\".");
                 $out['reminded']++;
             }
         }

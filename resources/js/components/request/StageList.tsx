@@ -19,12 +19,12 @@ export function StageList({ stages, phases, definition, onDecideItems }: { stage
                 return (
                     <details key={ph.key} open={ph.status !== 'done'}>
                         <summary className="mb-2 flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-800">
-                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Fase {ph.position}</span> {ph.name}
+                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Bagian {ph.position}</span> {ph.name}
                             {ph.status === 'done' && <span className="text-xs font-normal text-emerald-700">Selesai, klik untuk melihat</span>}
                         </summary>
                         {list.length === 0 ? (
                             <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">
-                                Belum dibuka. Rencana tahap: Verifikasi berkas, {planned.map((s) => s.name + (s.optional ? ' (opsional)' : '')).join(', ') || 'tanpa tahap tim'}, Konsolidasi.
+                                Belum dimulai. Rencana langkah: Verifikasi berkas, {planned.map((s) => s.name + (s.optional ? ' (opsional)' : '')).join(', ') || 'tanpa tahap tim'}, Konsolidasi.
                             </p>
                         ) : (
                             <ol className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">

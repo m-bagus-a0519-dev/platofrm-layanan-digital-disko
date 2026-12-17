@@ -40,5 +40,6 @@ class SiteSetting extends Model
                 : static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
         }
         Cache::forget(self::CACHE);
+        Cache::forget('portal_branding');
     }
 }

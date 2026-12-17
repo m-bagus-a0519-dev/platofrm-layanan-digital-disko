@@ -15,7 +15,7 @@ return [
     // Nama tahap yang ditambahkan otomatis di setiap fase
     'stage_names' => [
         'verification' => 'Verifikasi berkas',
-        'consolidation' => 'Konsolidasi hasil',
+        'consolidation' => 'Hasil akhir',
     ],
 
     // Pilihan status untuk aksi otomatis "inventory_status" (dipakai penyusun layanan)
@@ -65,7 +65,7 @@ return [
             'components' => [],
         ],
         'opening' => [
-            'title' => 'Buka fase :phase',
+            'title' => 'Lanjutkan :phase',
             'kind' => 'request',
             'components' => [
                 ['key' => 'catatan', 'type' => 'note', 'label' => 'Catatan untuk Tim Verifikasi', 'required' => false],

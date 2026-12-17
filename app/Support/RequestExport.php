@@ -45,7 +45,7 @@ class RequestExport
                     continue;
                 }
                 $name = sprintf('lampiran/%02d-%s', ++$n, self::safe($a->original_name));
-                $zip->addFromString($name, Storage::get($a->path));
+                self::addStoredFile($zip, $a->path, $name);
                 $files["/lampiran/{$id}"] = $name;
             }
         }
@@ -55,7 +55,7 @@ class RequestExport
             $x = $results[$res['id']] ?? null;
             if ($x && Storage::exists($x->path)) {
                 $name = sprintf('hasil/%02d-%s', ++$n, self::safe($x->original_name));
-                $zip->addFromString($name, Storage::get($x->path));
+                self::addStoredFile($zip, $x->path, $name);
                 $files["/hasil/{$x->id}"] = $name;
             }
         }
@@ -82,5 +82,16 @@ class RequestExport
         $base = Str::slug(pathinfo($name, PATHINFO_FILENAME)) ?: 'berkas';
 
         return $ext ? "{$base}.".Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $ext)) : $base;
+    }
+
+    /** Alirkan berkas langsung dari disk lokal agar ekspor lampiran besar tidak memakan RAM PHP. */
+    private static function addStoredFile(ZipArchive $zip, string $storagePath, string $entryName): void
+    {
+        $localPath = Storage::path($storagePath);
+        if (is_file($localPath)) {
+            $zip->addFile($localPath, $entryName);
+        } else {
+            $zip->addFromString($entryName, Storage::get($storagePath));
+        }
     }
 }

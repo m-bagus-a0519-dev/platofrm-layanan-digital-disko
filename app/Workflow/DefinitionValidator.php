@@ -63,14 +63,21 @@ class DefinitionValidator
                     continue;
                 }
                 $seen[$sk] = true;
+                if (($s['type'] ?? 'team') === 'opd') {
+                    continue;
+                }
                 $team = $teams[$s['team'] ?? ''] ?? null;
                 if (! $team) {
                     $issues[] = ['stage' => $sk, 'message' => "Tahap \"{$label}\" belum memilih tim."];
                 } else {
-                    if ($team->workers_count === 0) {
+                    $pkg = $packages[$s['package'] ?? ''] ?? null;
+                    $parts = $pkg?->parts ?? [];
+                    $hasWorkers = $team->workers_count > 0 || (
+                        $parts && collect($parts)->every(fn ($part) => ($teams->firstWhere('id', $part['team_id'] ?? 0)?->workers_count ?? 0) > 0)
+                    );
+                    if (! $hasWorkers) {
                         $issues[] = ['stage' => $sk, 'message' => "{$team->name} belum punya anggota aktif. Tambahkan anggota di menu Akun pengguna atau pilih tim lain."];
                     }
-                    $pkg = $packages[$s['package'] ?? ''] ?? null;
                     if (! $pkg) {
                         $issues[] = ['stage' => $sk, 'message' => "Tahap \"{$label}\" belum memilih paket layanan."];
                     } elseif ($pkg->team_id !== $team->id) {

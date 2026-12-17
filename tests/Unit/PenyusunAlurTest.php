@@ -40,7 +40,7 @@ final class PenyusunAlurTest extends TestCase
         $this->assertSame('opd', $dua['opened_by']);
         $this->assertSame('team', $dua['closing']);
         $this->assertSame([], $dua['service_cards']); // ada kunci tanpa isian = mesin lulus verifikasi otomatis
-        $this->assertArrayNotHasKey('verify', $dua);
+        $this->assertFalse($dua['verify']);
     }
 
     public function test_hasil_tim_sebelumnya_dipakai_dan_sisanya_ditanyakan_ke_opd(): void
@@ -67,9 +67,13 @@ final class PenyusunAlurTest extends TestCase
 
         $this->assertStringContainsString('garis masuk', $this->graph(['t1' => 'team', 't2' => 'team'], ['start>t1'])->errors[0]['message']);
         $this->assertStringContainsString('melingkar', $this->graph(['t1' => 'team', 't2' => 'team'], ['start>t1', 't1>t2', 't2>t1'])->errors[0]['message']);
-        $this->assertStringContainsString('melompati', $this->graph(['t1' => 'team', 'o1' => 'opd', 't2' => 'team'], ['start>t1', 't1>o1', 'o1>t2', 't1>t2'])->errors[0]['message']);
-        $tengah = $this->graph(['t1' => 'team', 'v1' => 'verif', 't2' => 'team'], ['start>t1', 't1>v1', 'v1>t2', 't2>v1']);
-        $this->assertNotSame([], $tengah->errors);
+        // docs/09 poin 1: kotak OPD yang dilompati jalur paralel kini menjadi kotak OPD cabang (sah, bukan error).
+        $cabang = $this->graph(['t1' => 'team', 'o1' => 'opd', 't2' => 'team'], ['start>t1', 't1>o1', 'o1>t2', 't1>t2']);
+        $this->assertSame([], $cabang->errors);
+        $this->assertSame('branch', $cabang->opdRoles['o1']);
+        // Garis melingkar tetap ditolak.
+        $siklus = $this->graph(['t1' => 'team', 'v1' => 'verif', 't2' => 'team'], ['start>t1', 't1>v1', 'v1>t2', 't2>v1']);
+        $this->assertNotSame([], $siklus->errors);
     }
 
     private function graph(array $boxes, array $lines, array $start = []): FlowGraph
@@ -99,5 +103,26 @@ final class PenyusunAlurTest extends TestCase
             'a' => $make('a', 'A', [['key' => 'dok', 'label' => 'Dokumen']], []),
             'b' => $make('b', 'B', [], [['key' => 'd', 'label' => 'dokumen'], ['key' => 's', 'label' => 'Alamat server']]),
         ]);
+    }
+
+    public function test_kebutuhan_belum_ditanyakan_otomatis_jadi_formulir_susulan(): void
+    {
+        $g = $this->graph(['t1' => 'team', 't2' => 'team'], ['start>t1', 't1>t2']);
+        $needs = new FlowNeeds($g, $this->packages());
+        $stages = (new FlowCompiler($g, $needs, $this->packages()))->phases()[0]['stages'];
+        $this->assertArrayNotHasKey('start_card', $stages[0]);
+        $this->assertSame('f_start_later', $stages[1]['start_card']['key']);
+        $this->assertSame('Alamat server', $stages[1]['start_card']['components'][0]['label']);
+    }
+
+    public function test_verifikasi_di_tengah_menjadi_tahap_tim_biasa(): void
+    {
+        $g = $this->graph(['t1' => 'team', 'v1' => 'verif', 't2' => 'team'], ['start>t1', 't1>v1', 'v1>t2']);
+        $this->assertSame([], $g->errors);
+        $this->assertSame('team', $g->verifRoles['v1']);
+        $stages = $this->compile($g)[0]['stages'];
+        $vStage = collect($stages)->firstWhere('key', 'v1');
+        $this->assertSame('VER', $vStage['team']);
+        $this->assertSame(['t1'], $vStage['after']);
     }
 }

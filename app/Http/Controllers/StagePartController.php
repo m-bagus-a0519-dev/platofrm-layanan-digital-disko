@@ -34,6 +34,15 @@ class StagePartController extends Controller
         return $this->as($request, $stage, fn () => $this->engine->skipPart($stage, $part, $d['reason']), 'Bagian dilewati.');
     }
 
+    /** Koordinator melewati langkah opsional (docs/09 poin 3), wajib beralasan. */
+    public function skipStage(Request $request, RequestStage $stage)
+    {
+        abort_unless(Access::canCoordinateStage($request->user(), $stage), 403);
+        $d = $request->validate(['reason' => 'required|string|max:2000']);
+
+        return $this->as($request, $stage, fn () => $this->engine->skipStage($stage, $d['reason']), 'Langkah opsional dilewati.');
+    }
+
     /** Tanpa kunci bagian = penunjukan untuk seluruh tugas. Daftar kosong menghapus penunjukan. */
     public function designate(Request $request, RequestStage $stage)
     {

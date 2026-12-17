@@ -5,6 +5,7 @@ import { StageItem, type StageRow } from '@/components/dashboard/StageItem';
 import { RequestRow } from '@/components/RequestRow';
 import { Card, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/misc';
+import { Slot } from '@/components/Slot';
 import AppLayout from '@/layouts/AppLayout';
 import { cn, tc, timeAgo } from '@/lib/utils';
 import type { RequestSummary, SharedProps } from '@/types';
@@ -178,6 +179,7 @@ export default function InternalDashboard({ stats, queue, upcoming, waitingOpd =
                     </Card>}
                 </div>
             </div>
+            <Slot name="dashboard.internal.bottom" />
         </AppLayout>
     );
 }

@@ -1,25 +1,40 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Input, Select } from '@/components/ui/form';
+import { Switch } from '@/components/ui/switch';
 import { uniqueKey, type PartDef, type WorkResult } from './types';
 
 /**
- * "Dibagi ke sub-tim" (opsional): bagian tugas, sub-tim pemegang, dan hasil kerja tiap bagian. Satu hasil dipegang satu bagian.
+ * "Dibagi ke sub-tim" (opsional): tertutup secara bawaan lewat sakelar bila tim tidak memecah tugas.
  * Disiapkan sekali di sini; saat permohonan berjalan, tugas selesai otomatis bila semua bagian selesai.
  */
 export function PartsSection({ parts, results, subteams, onChange, readOnly }: {
     parts: PartDef[]; results: WorkResult[]; subteams: { id: number; name: string }[]; onChange: (p: PartDef[]) => void; readOnly: boolean;
 }) {
+    const [enabled, setEnabled] = useState(parts.length > 0);
     const set = (key: string, patch: Partial<PartDef>) => onChange(parts.map((p) => (p.key === key ? { ...p, ...patch } : p)));
     const holder = (resultKey: string) => parts.find((p) => p.outputs.includes(resultKey));
-    // Memilih hasil yang sudah dipegang bagian lain memindahkannya ke bagian ini (satu hasil = satu bagian).
     const toggle = (p: PartDef, resultKey: string, on: boolean) => onChange(parts.map((x) => ({
         ...x, outputs: x.key === p.key ? (on ? [...x.outputs, resultKey] : x.outputs.filter((k) => k !== resultKey)) : x.outputs.filter((k) => k !== resultKey || !on),
     })));
+    const toggleSplit = (v: boolean) => {
+        setEnabled(v);
+        if (!v && parts.length) onChange([]);
+        if (v && !parts.length && subteams.length) {
+            onChange([{ key: 'bagian_1', name: 'Bagian 1', team_id: subteams[0].id, outputs: [] }]);
+        }
+    };
     return (
         <section className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-            <h3 className="text-sm font-semibold text-slate-900">Dibagi ke sub-tim <span className="text-xs font-normal text-slate-500">(opsional)</span></h3>
-            {subteams.length === 0 ? <p className="text-sm text-slate-500">Tim ini tidak punya sub-tim, jadi tugas tidak bisa dibagi.</p> : (
+            <div className="flex items-center justify-between gap-3">
+                <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Dibagi ke sub-tim <span className="text-xs font-normal text-slate-500">(opsional)</span></h3>
+                    <p className="text-xs text-slate-500">Nyalakan hanya bila tugas ini dikerjakan bersama beberapa sub-tim.</p>
+                </div>
+                {subteams.length > 0 && <Switch checked={enabled || parts.length > 0} onCheckedChange={toggleSplit} disabled={readOnly} label="Bagi tugas ke sub-tim" />}
+            </div>
+            {subteams.length === 0 ? <p className="text-xs text-slate-500">Tim ini tidak punya sub-tim.</p> : (enabled || parts.length > 0) && (
                 <>
                     {parts.map((p) => (
                         <div key={p.key} className="space-y-2 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
@@ -49,7 +64,7 @@ export function PartsSection({ parts, results, subteams, onChange, readOnly }: {
                             <Plus /> Bagian
                         </Button>
                     )}
-                    <p className="text-xs text-slate-500">Tugas selesai otomatis bila semua bagian selesai. Koordinator dapat melewati bagian yang tidak perlu untuk permohonan tertentu, dan boleh menunjuk satu orang atau lebih per bagian (penanda, bukan kunci).</p>
+                    <p className="text-xs text-slate-500">Tugas selesai otomatis bila semua bagian selesai. Koordinator dapat melewati bagian yang tidak perlu.</p>
                 </>
             )}
         </section>

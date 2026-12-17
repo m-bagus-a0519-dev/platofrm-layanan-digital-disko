@@ -23,7 +23,7 @@ class ServiceRequest extends Model
         'verifikasi' => 'Verifikasi berkas',
         'perbaikan' => 'Perbaikan berkas',
         'diproses' => 'Diproses tim',
-        'jeda' => 'Jeda: menunggu OPD membuka fase berikutnya',
+        'jeda' => 'Jeda: menunggu OPD melanjutkan',
         'selesai' => 'Selesai',
         'ditolak' => 'Ditolak',
         'dibatalkan' => 'Dibatalkan',

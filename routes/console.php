@@ -20,3 +20,9 @@ Artisan::command('portal:pengingat', function () {
 })->purpose('Kirim pengingat titik tunggu (jalankan harian)');
 
 Schedule::command('portal:pengingat')->dailyAt('08:05');
+
+// Migrasi bertahap item & kartu paket lama ke model tunggal Kebutuhan + Hasil kerja (docs/09 poin 8).
+Artisan::command('portal:migrasi-tugas-tim', function () {
+    $r = \App\Workflow\LegacyTaskMigrator::migrateAll();
+    $this->info("Migrasi selesai: {$r['packages']} tugas tim diperbarui ({$r['items']} item katalog, {$r['cards']} isian kartu, {$r['outputs']} hasil OPD). Snapshot layanan terbit tidak diubah.");
+})->purpose('Konversi item dan kartu paket lama ke model Kebutuhan + Hasil kerja (idempoten)');

@@ -23,8 +23,12 @@ class DashboardController extends Controller
         $with = ['service', 'opd', 'phases', 'stages.team', 'version'];
 
         if ($u->role === Role::Opd) {
-            $requests = ServiceRequest::visibleTo($u)->with($with)->latest('updated_at')->get();
-            $needAction = $requests->filter(fn ($r) => $r->cards()->where('kind', 'request')->where('status', 'open')->exists());
+            // Eager-load kartu permintaan terbuka sekaligus (menghindari kueri N+1 per permohonan).
+            $requests = ServiceRequest::visibleTo($u)
+                ->with([...$with, 'cards' => fn ($q) => $q->with('stage.team')->where('kind', 'request')->where('status', 'open')])
+                ->latest('updated_at')
+                ->get();
+            $needAction = $requests->filter(fn ($r) => $r->cards->isNotEmpty());
 
             return Inertia::render('Dashboard/Opd', [
                 'stats' => [
@@ -34,7 +38,7 @@ class DashboardController extends Controller
                 ],
                 // Keputusan UI/UX 16 Des: kartu "Menunggu Anda" menyebut siapa meminta apa, sejak kapan.
                 'needAction' => $needAction->take(5)->map(fn ($r) => RequestPresenter::summary($r) + [
-                    'asks' => $r->cards()->with('stage.team')->where('kind', 'request')->where('status', 'open')->get()
+                    'asks' => $r->cards
                         ->map(fn ($c) => ['title' => $c->title, 'team' => $c->stage?->team?->name, 'since' => $c->created_at->toIso8601String()])->values(),
                 ])->values(),
                 'recent' => $requests->take(6)->map(fn ($r) => RequestPresenter::summary($r))->values(),
@@ -55,14 +59,31 @@ class DashboardController extends Controller
             'since' => ($s->started_at ?? $s->updated_at)->toIso8601String(),
         ];
 
-        $teamLoad = Team::whereNull('parent_id')->where('kind', 'layanan')->get()->map(function ($t) {
-            $ids = array_merge([$t->id], $t->children()->pluck('id')->all());
-            $q = RequestStage::whereIn('team_id', $ids)->whereHas('request', fn ($r) => $r->whereNotIn('status', ServiceRequest::CLOSED));
+        // Hitung beban seluruh tim dalam 1 kueri agregasi (menghindari 3 kueri N+1 per tim induk).
+        $loadByTeam = [];
+        RequestStage::query()
+            ->selectRaw('team_id, status, count(*) as n')
+            ->whereIn('status', ['ready', 'in_progress', 'review', 'waiting'])
+            ->whereHas('request', fn ($r) => $r->whereNotIn('status', ServiceRequest::CLOSED))
+            ->groupBy('team_id', 'status')
+            ->get()
+            ->each(function ($row) use (&$loadByTeam) {
+                $bucket = $row->status === 'waiting' ? 'waiting' : 'active';
+                $loadByTeam[$row->team_id][$bucket] = ($loadByTeam[$row->team_id][$bucket] ?? 0) + (int) $row->n;
+            });
+
+        $teamLoad = Team::with('children:id,parent_id')->whereNull('parent_id')->where('kind', 'layanan')->get()->map(function ($t) use ($loadByTeam) {
+            $ids = array_merge([$t->id], $t->children->pluck('id')->all());
+            $active = $waiting = 0;
+            foreach ($ids as $id) {
+                $active += $loadByTeam[$id]['active'] ?? 0;
+                $waiting += $loadByTeam[$id]['waiting'] ?? 0;
+            }
 
             return ['name' => $t->name, 'code' => $t->code, 'color' => $t->color,
                 // Tahap menunggu OPD bukan beban tim (Fitur baris 51).
-                'active' => (clone $q)->whereIn('status', ['ready', 'in_progress', 'review'])->count(),
-                'waiting' => (clone $q)->where('status', 'waiting')->count()];
+                'active' => $active,
+                'waiting' => $waiting];
         });
 
         $stalled = (clone $visible)->with($with)->whereNotIn('status', array_merge(ServiceRequest::CLOSED, ['draft']))

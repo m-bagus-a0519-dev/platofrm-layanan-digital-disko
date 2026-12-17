@@ -24,12 +24,12 @@ export function CompleteDialog({ stage, action, onClose }: { stage: StageData; a
     const outputs = action.outputs ?? [];
     const missing = outputs.some((o) => o.required && !form.data.outputs[o.key] && !form.data.output_links[o.key]);
     return (
-        <FormDialog onClose={onClose} title={`Selesaikan "${stage.name}"`} description="Tahap berikutnya akan berjalan bila syaratnya terpenuhi."
+        <FormDialog onClose={onClose} title={`Selesaikan "${stage.name}"`} description="Langkah berikutnya akan berjalan bila syaratnya terpenuhi."
             submitLabel="Tandai selesai" disabled={action.blocked || missing} processing={form.processing}
             extra={<Button variant="secondary" onClick={saveDraft} disabled={form.processing || action.blocked}><Save /> Simpan draf</Button>}
             onSubmit={() => form.post(`/tahap/${stage.id}/complete`, { forceFormData: true, preserveScroll: true, onSuccess: onClose })}>
             {action.blocked ? (
-                <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">Masih ada kartu yang belum direspons OPD. Tunggu respons, atau buka kartunya di tab Kartu lalu pilih "Tutup kartu tanpa jawaban".</p>
+                <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">Masih ada formulir yang belum direspons OPD. Tunggu respons, atau buka kartunya di tab Kartu lalu pilih "Tutup kartu tanpa jawaban".</p>
             ) : (
                 <div className="space-y-4">
                     {designated.length > 0 && !stage.work?.i_am_designated && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Tugas ini ditunjuk kepada {designated.map((p) => p.name).join(', ')}. Anda tetap boleh menyelesaikannya; riwayat mencatat penunjukannya.</p>}
@@ -39,7 +39,7 @@ export function CompleteDialog({ stage, action, onClose }: { stage: StageData; a
                         <section className="space-y-3 rounded-xl bg-sky-50/70 p-4 ring-1 ring-sky-200">
                             <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-800"><Eye className="size-3.5" /> Dibaca OPD</p>
                             <div>
-                                <p className="mb-2 text-sm font-medium text-slate-700">Status untuk kartu informasi ke OPD</p>
+                                <p className="mb-2 text-sm font-medium text-slate-700">Status informasi ke OPD</p>
                                 <ChoiceGroup layout="grid" label="Status informasi" value={form.data.info_status} onChange={(v) => form.setData('info_status', v)} options={infoOptions} />
                             </div>
                             <Field label="Pesan untuk OPD"><Textarea value={form.data.info_message} onChange={(e) => form.setData('info_message', e.target.value)} placeholder="Ringkasan hasil yang bisa dibaca OPD." /></Field>
@@ -63,12 +63,12 @@ export function CompleteDialog({ stage, action, onClose }: { stage: StageData; a
 export function ShowCardDialog({ stage, action, onClose }: { stage: StageData; action: ActionOf<'show_card'>; onClose: () => void }) {
     const form = useForm({ card_id: action.cards[0]?.id ?? 0, message: '' });
     return (
-        <FormDialog onClose={onClose} title="Munculkan kartu ke OPD" description="Kartu disusun admin tim di paket layanan. Pesan teknis opsional ditampilkan di atas kartu."
+        <FormDialog onClose={onClose} title="Minta data atau formulir ke OPD" description="Kartu disusun admin tim di paket layanan. Pesan teknis opsional ditampilkan di atas kartu."
             submitLabel="Munculkan" processing={form.processing} disabled={!form.data.card_id}
             onSubmit={() => form.post(`/tahap/${stage.id}/show-card`, { preserveScroll: true, onSuccess: onClose })}>
-            {action.cards.length === 0 ? <p className="text-sm text-slate-500">Paket ini belum punya kartu manual.</p> : (
+            {action.cards.length === 0 ? <p className="text-sm text-slate-500">Tugas tim ini belum punya formulir tambahan.</p> : (
                 <div className="space-y-4">
-                    <Field label="Kartu">
+                    <Field label="Formulir">
                         <Select value={form.data.card_id} onChange={(e) => form.setData('card_id', Number(e.target.value))}>
                             {action.cards.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.kind === 'info' ? 'informasi' : 'permintaan'})</option>)}
                         </Select>
@@ -83,7 +83,7 @@ export function ShowCardDialog({ stage, action, onClose }: { stage: StageData; a
 export function MessageDialog({ stage, onClose }: { stage: StageData; onClose: () => void }) {
     const form = useForm({ message: '', needs_reply: true });
     return (
-        <FormDialog onClose={onClose} title="Pesan teknis ke OPD" description="Untuk hal teknis yang tidak tertampung di kartu. Tim Verifikasi bisa melihat pesan ini."
+        <FormDialog onClose={onClose} title="Pesan teknis ke OPD" description="Untuk hal teknis yang tidak tertampung di formulir. Tim Verifikasi bisa melihat pesan ini."
             submitLabel="Kirim pesan" processing={form.processing} disabled={!form.data.message.trim()}
             onSubmit={() => form.post(`/tahap/${stage.id}/message`, { preserveScroll: true, onSuccess: onClose })}>
             <div className="space-y-4">

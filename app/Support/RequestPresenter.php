@@ -47,9 +47,13 @@ class RequestPresenter
 
         $stages = $r->stages->map(function (RequestStage $s) use ($u, $r, $stagesByKey, $isOpd) {
             $can = ! $r->isClosed() && Access::canActOnStage($u, $s);
+            $canCoord = ! $r->isClosed() && Access::canCoordinateStage($u, $s);
             $actions = [];
             if ($can) {
                 $actions = StageActionsPresenter::for($s, $r, $stagesByKey);
+            }
+            if ($canCoord && $s->optional && in_array($s->status, ['waiting', 'ready', 'in_progress', 'waiting_opd'], true)) {
+                $actions[] = ['type' => 'skip_stage'];
             }
             $reviewFrom = $s->review_by_stage_id ? $r->stages->firstWhere('id', $s->review_by_stage_id) : null;
 
@@ -66,7 +70,7 @@ class RequestPresenter
                 'completed_at' => $s->completed_at?->toIso8601String(),
                 // Penanggung jawab hanya untuk internal; OPD cukup melihat nama tim.
                 'assignee' => $u->role === Role::Opd ? null : $s->assignee?->name,
-                'can_act' => $can,
+                'can_act' => $can || $actions !== [],
                 'actions' => $actions,
                 'work' => StageWorkPresenter::for($s, $r, $u, $can),
                 'inputs' => $u->role === Role::Opd || $s->type !== 'team' ? [] : CardPresenter::stageInputs($s, $r, $u),

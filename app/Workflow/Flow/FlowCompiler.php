@@ -5,14 +5,15 @@ namespace App\Workflow\Flow;
 use App\Models\Package;
 use App\Workflow\ComponentRules;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
- * Penerjemah gambar alur menjadi definisi mesin: bagian antar kotak OPD → fase, kotak tim → tahap, garis → "after",
- * formulir kotak OPD → kartu layanan (pengajuan) dan kartu susulan (saat tim mulai). Mesin tidak membaca gambarnya.
+ * Penerjemah gambar alur menjadi definisi mesin: bagian antar kotak OPD gerbang → fase, kotak tim & Verifikasi tengah → tahap tim,
+ * kotak OPD cabang → tahap tipe "opd", garis → "after", formulir kotak OPD → kartu layanan dan kartu susulan.
  */
 final class FlowCompiler
 {
-    /** @param  Collection<string, Package>  $packages  menurut kode */
+    /** @param Collection<string, Package> $packages menurut kode */
     public function __construct(private FlowGraph $graph, private FlowNeeds $needs, private Collection $packages) {}
 
     /** @return list<array> fase mesin */
@@ -29,6 +30,10 @@ final class FlowCompiler
         $last = $i === count($this->graph->segments) - 1;
         $title = trim($source['title'] ?? '');
 
+        $stageIds = [...$seg['teams'], ...$seg['opds']];
+        $order = array_flip(array_map('strval', array_keys($this->graph->nodes)));
+        usort($stageIds, fn ($a, $b) => ($order[$a] ?? 0) <=> ($order[$b] ?? 0));
+
         $phase = [
             'key' => 'f'.($i + 1),
             'name' => $i === 0 ? 'Pengajuan' : ($title ?: 'Lanjutan '.($i + 1)),
@@ -36,17 +41,14 @@ final class FlowCompiler
             'result_label' => ($close['result_label'] ?? null) ?: ($last ? 'Hasil akhir' : 'Hasil tahap '.($i + 1)),
             'service_cards' => $this->formCards($source, $seg['check'] !== null),
             'items' => $this->items($source, $seg['teams']),
-            'stages' => array_map(fn ($id) => $this->stage($id, $seg), $seg['teams']),
+            'stages' => array_map(fn ($id) => $this->graph->kind($id) === 'opd' ? $this->opdStage($id, $seg) : $this->stage($id, $seg), $stageIds),
+            'verify' => $seg['check'] !== null,
         ];
         if ($i > 0) {
             $phase['opening_card'] = array_filter(['title' => $title ?: 'Lanjutkan permohonan', 'description' => $source['description'] ?? null]);
             if (! empty($source['wait'])) {
                 $phase['wait'] = $source['wait'];
             }
-        }
-        // Yang digambar = yang terjadi: tanpa kotak Tim Verifikasi tidak ada pemeriksaan / konsolidasi.
-        if ($seg['check'] !== null) {
-            $phase['verify'] = true;
         }
         if ($seg['result'] === null) {
             $phase['closing'] = 'team';
@@ -76,14 +78,13 @@ final class FlowCompiler
     /** Item pilihan OPD: yang dipilih di kotak OPD, atau semua item tugas di bagian itu. */
     private function items(array $source, array $teams): array
     {
-        $all = collect($teams)->flatMap(fn ($id) => $this->packages[$this->graph->nodes[$id]['package'] ?? '']?->items->pluck('id') ?? [])->unique()->values();
+        $all = collect($teams)->flatMap(fn ($id) => $this->packages->get($this->graph->nodes[$id]['package'] ?? '')?->items->pluck('id') ?? [])->unique()->values();
 
         return is_array($source['items'] ?? null) ? $all->intersect($source['items'])->values()->all() : $all->all();
     }
 
-    private function stage(string $id, array $seg): array
+    private function afterFor(string $id, array $seg): array
     {
-        $node = $this->graph->nodes[$id];
         $after = [];
         foreach ($this->graph->prevOf($id) as $p) {
             $after[] = $p === $seg['source'] ? '@start' : ($p === $seg['check'] ? 'ver' : $p);
@@ -91,12 +92,20 @@ final class FlowCompiler
         if (array_diff($after, ['@start'])) {
             $after = array_values(array_diff($after, ['@start']));
         }
+
+        return $after;
+    }
+
+    private function stage(string $id, array $seg): array
+    {
+        $node = $this->graph->nodes[$id];
+        $pkgCode = $node['package'] ?? '';
         $stage = [
             'key' => $id,
-            'team' => $node['team'] ?? '',
-            'package' => $node['package'] ?? '',
-            'name' => trim($node['name'] ?? '') ?: ($this->packages[$node['package'] ?? '']?->name ?? 'Langkah tim'),
-            'after' => $after,
+            'team' => $this->graph->teamCode($id),
+            'package' => $pkgCode,
+            'name' => trim($node['name'] ?? '') ?: ($this->packages->get($pkgCode)?->name ?? 'Langkah tim'),
+            'after' => $this->afterFor($id, $seg),
             'reads' => array_values(array_unique($this->needs->reads[$id] ?? [])),
         ];
         if (! empty($node['optional'])) {
@@ -109,9 +118,34 @@ final class FlowCompiler
         return $stage;
     }
 
+    /** Kotak OPD di satu cabang (docs/09 poin 1): langkah tipe "opd" di fase yang sama, hanya menahan cabangnya. */
+    private function opdStage(string $id, array $seg): array
+    {
+        $node = $this->graph->nodes[$id];
+        $title = trim($node['title'] ?? '') ?: 'Tunggu data OPD';
+        $comps = array_map(fn ($c) => array_diff_key($c, ['verify' => 0, 'verify_hint' => 0]), array_values($node['form']['components'] ?? []));
+        $stage = [
+            'key' => $id,
+            'type' => 'opd',
+            'name' => $title,
+            'after' => $this->afterFor($id, $seg),
+            'form' => [
+                'key' => 'f_'.$id,
+                'title' => trim($node['form']['title'] ?? '') ?: $title,
+                'description' => $node['form']['description'] ?? ($node['description'] ?? null),
+                'components' => $comps,
+            ],
+        ];
+        if (! empty($node['wait'])) {
+            $stage['wait'] = $node['wait'];
+        }
+
+        return $stage;
+    }
+
     /**
-     * Isian "tanya saat tim mulai" untuk satu kotak tim: yang dibutuhkannya. Isian tambahan yang tidak dibutuhkan tim
-     * mana pun ditanyakan oleh tim pertama di bagian itu.
+     * Isian "tanya saat tim mulai" untuk satu kotak tim: yang diatur di kotak OPD ditambah kebutuhan tim
+     * yang belum ditanyakan di kotak OPD (docs/09 poin 4: otomatis jadi formulir susulan saat tim mulai).
      */
     private function startCard(string $id, array $seg): ?array
     {
@@ -124,7 +158,17 @@ final class FlowCompiler
 
             return array_intersect($names, $mine) || (! array_intersect($names, $anyone) && $first);
         }));
-        $comps = array_map(fn ($c) => array_diff_key($c, ['verify' => 0, 'verify_hint' => 0]), $comps); // tidak ada pemeriksaan sesudah tim mulai
+        $comps = array_map(fn ($c) => array_diff_key($c, ['verify' => 0, 'verify_hint' => 0]), $comps);
+
+        $existingKeys = array_column($comps, 'key');
+        foreach ($this->needs->unaskedByStage[$id] ?? [] as $u) {
+            $k = 'auto_'.(Str::slug($u['need'], '_') ?: 'data');
+            if (! in_array($k, $existingKeys, true)) {
+                $existingKeys[] = $k;
+                $comps[] = ['key' => $k, 'type' => 'text', 'label' => $u['label'], 'required' => true, 'need' => $u['need']];
+            }
+        }
+
         if (! array_filter($comps, fn ($c) => ! ComponentRules::isDisplay($c))) {
             return null;
         }

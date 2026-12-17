@@ -1,15 +1,24 @@
-import ELK from 'elkjs/lib/elk.bundled.js';
 import type { Edge, Node } from '@xyflow/react';
+import type { ELK } from 'elkjs/lib/elk.bundled.js';
 import type { Layout } from '@/types';
 import type { StageNodeData } from './flow';
 
-const elk = new ELK();
+let elkPromise: Promise<ELK> | null = null;
+
+/** Muat elkjs (~1,5 MB) secara malas hanya ketika tombol "Rapikan" dipakai. */
+export async function getElk(): Promise<ELK> {
+    if (!elkPromise) {
+        elkPromise = import('elkjs/lib/elk.bundled.js').then(({ default: ElkCtor }) => new ElkCtor());
+    }
+    return elkPromise;
+}
 
 /**
  * Tombol "Rapikan": tata ulang posisi tahap di setiap fase dengan ELK (layered, kiri ke kanan).
  * Hanya posisi yang berubah; definisi alur tidak tersentuh.
  */
 export async function autoLayout(nodes: Node<StageNodeData>[], edges: Edge[]): Promise<Layout> {
+    const elk = await getElk();
     const out: Record<string, { x: number; y: number }> = {};
     const groups = nodes.filter((n) => n.type === 'phase');
     for (const g of groups) {

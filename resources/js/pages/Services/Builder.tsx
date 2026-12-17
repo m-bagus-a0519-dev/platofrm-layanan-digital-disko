@@ -114,12 +114,12 @@ export default function Builder({ service, version, versions, teams, verCards, i
         <CardOptionsContext.Provider value={cardOptions}>
         <AppLayout title={`Penyusun: ${meta.name}`} active="penyusun" wide>
             <BuilderToolbar service={service} version={version} versions={versions} name={meta.name} dirty={dirty} readOnly={readOnly} issueCount={blocking(issues).length}
-                view={view} onView={setView} mode={mode} onMode={setMode} diagramOn={diagramOn} onTestRun={() => setPreview(true)} aiGuide={features.includes('panduan_ai')} onSave={() => save()} onPublish={publish} />
+                view={view} onView={setView} mode={mode} onMode={setMode} diagramOn={diagramOn} onTestRun={() => setPreview(true)} onSave={() => save()} onPublish={publish} />
 
             {packageChanges.length > 0 && (
                 <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-                    Paket berubah sejak versi ini terbit: {packageChanges.map((c) => `${c.name} (dipakai v${c.used}, terbaru v${c.current})`).join(', ')}.
-                    Permohonan baru tetap memakai paket lama sampai Anda membuat draf dan menerbitkannya.
+                    Tugas tim berubah sejak versi ini terbit: {packageChanges.map((c) => `${c.name} (dipakai v${c.used}, terbaru v${c.current})`).join(', ')}.
+                    Permohonan baru tetap memakai tugas tim versi lama sampai Anda membuat draf dan menerbitkannya.
                 </p>
             )}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -139,7 +139,7 @@ export default function Builder({ service, version, versions, teams, verCards, i
                 <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
                     <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft">
                         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 text-sm">
-                            <span className="font-semibold text-slate-800">Pengaturan {sel.type === 'phase' ? 'fase' : sel.type === 'stage' ? 'tahap' : 'layanan'}</span>
+                            <span className="font-semibold text-slate-800">Pengaturan {sel.type === 'phase' ? 'bagian' : sel.type === 'stage' ? 'langkah' : 'layanan'}</span>
                             {sel.type !== 'service' && <button onClick={() => setSel({ type: 'service' })} className="text-xs font-medium text-brand-700 hover:underline">Pengaturan layanan</button>}
                         </div>
                         <div className="max-h-[calc(100vh-330px)] overflow-y-auto scrollbar-thin">

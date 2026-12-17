@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Support;
+namespace Modules\Ai\Support;
+
+use App\Support\Branding;
 
 use App\Models\Service;
 use App\Models\ServiceVersion;

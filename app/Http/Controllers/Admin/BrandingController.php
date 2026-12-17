@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Support\Branding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 /** Identitas portal: superadmin mengubah nama, subjudul, nama instansi, dan logo. Logo dilayani publik (dipakai di halaman masuk). */
@@ -57,5 +58,36 @@ class BrandingController extends Controller
             'Cache-Control' => 'public, max-age=86400',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /** Manifest PWA dinamis mengikuti identitas portal (Branding::data). */
+    public function manifest()
+    {
+        $brand = Branding::data();
+        $name = $brand['name'] ?: 'Portal Layanan SPBE';
+        $short = Str::limit($name, 18, '');
+
+        $payload = [
+            'name' => $name,
+            'short_name' => $short,
+            'description' => trim(($brand['subtitle'] ?? '').' — '.($brand['institution'] ?? ''), ' —'),
+            'start_url' => '/beranda',
+            'scope' => '/',
+            'display' => 'standalone',
+            'orientation' => 'portrait-primary',
+            'background_color' => '#f5f6fa',
+            'theme_color' => '#14306b',
+            'lang' => 'id',
+            'icons' => [
+                ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/icons/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ],
+        ];
+
+        return response()->json($payload, 200, [
+            'Content-Type' => 'application/manifest+json; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=3600',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }

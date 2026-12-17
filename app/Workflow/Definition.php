@@ -107,13 +107,15 @@ class Definition
         return array_values(array_unique($out));
     }
 
-    /** Semua tahap tim di semua fase (untuk memilih item saat pengajuan). */
+    /** Semua tahap tim di semua fase (untuk memilih item saat pengajuan). Tahap cabang OPD (type = opd) tidak termasuk. */
     public function allTeamStages(): array
     {
         $out = [];
         foreach ($this->phases() as $p) {
             foreach ($p['stages'] ?? [] as $s) {
-                $out[] = $s + ['phase' => $p['key']];
+                if (($s['type'] ?? 'team') !== 'opd') {
+                    $out[] = $s + ['phase' => $p['key']];
+                }
             }
             foreach ($p['gap_stages'] ?? [] as $s) {
                 $out[] = $s + ['phase' => $p['key'], 'gap' => true];
@@ -123,6 +125,18 @@ class Definition
         return $out;
     }
 
+    /** Ambil definisi satu tahap (tim maupun cabang OPD) di fase tertentu. */
+    public function stageDef(string $phaseKey, string $stageKey): ?array
+    {
+        foreach ($this->phase($phaseKey)['stages'] ?? [] as $s) {
+            if (($s['key'] ?? '') === $stageKey) {
+                return $s;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Apakah fase butuh Tim Verifikasi memeriksa (Fitur baris 43). Tidak, bila layanan darurat, atau fase berkartu layanan
      * yang tidak punya isian bertanda periksa, tanpa kartu Tim Verifikasi bentuk lama, dan tanpa tahap opsional yang harus
@@ -130,7 +144,7 @@ class Definition
      */
     public function needsVerification(array $phase): bool
     {
-        if ($this->verificationMode() === 'auto') {
+        if ($this->verificationMode() === 'auto' || ($phase['verify'] ?? null) === false) {
             return false;
         }
         // "verify": kotak Tim Verifikasi digambar di awal bagian (penyusun alur), diperiksa walau tanpa isian bertanda.

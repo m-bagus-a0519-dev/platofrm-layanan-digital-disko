@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
-import { PlayCircle, Rocket, Upload } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, PlayCircle, Rocket, SlidersHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { BuilderHeader } from '@/components/builder/alur/BuilderHeader';
 import { FlowCanvas } from '@/components/builder/alur/FlowCanvas';
@@ -11,7 +11,7 @@ import { ResultSettings } from '@/components/builder/alur/ResultSettings';
 import { Stepper } from '@/components/builder/alur/Stepper';
 import { TeamBoxPanel } from '@/components/builder/alur/TeamBoxPanel';
 import { TeamStep } from '@/components/builder/alur/TeamStep';
-import { nextId, patchBox, VERIF, type Analysis, type Flow, type FlowBox, type FlowDefinition, type FlowIssue } from '@/components/builder/alur/types';
+import { nextId, patchBox, removeBox, VERIF, type Analysis, type Flow, type FlowBox, type FlowDefinition, type FlowIssue } from '@/components/builder/alur/types';
 import { useFlowCheck } from '@/components/builder/alur/useFlowCheck';
 import { IssueList } from '@/components/builder/IssueList';
 import { PanelHeader } from '@/components/builder/PanelSection';
@@ -20,6 +20,7 @@ import { TestRunDialog } from '@/components/builder/testrun/TestRunDialog';
 import { CardOptionsContext, type CardOptions } from '@/components/package/card-options';
 import type { TemplateDef } from '@/components/package/types';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/AppLayout';
 import { setFlowFeatures, type TeamInfo } from '@/lib/flow';
 import { blocking } from '@/lib/flow-validate';
@@ -31,39 +32,76 @@ interface Props {
     service: { id: number; name: string; description?: string; category?: string; icon?: string };
     version: { id: number; number: number; status: string; definition: FlowDefinition };
     versions: { id: number; number: number; status: string; published_at?: string | null }[];
-    teams: TeamInfo[]; inventoryStatuses: string[]; issues: FlowIssue[]; analysis: Analysis; cardOptions: CardOptions; templates: TemplateDef[];
+    teams: TeamInfo[]; verTeam?: TeamInfo; inventoryStatuses: string[]; issues: FlowIssue[]; analysis: Analysis; canTest?: boolean; cardOptions: CardOptions; templates: TemplateDef[];
     packageChanges: { code: string; name: string; used: number; current: number }[];
 }
 
-export default function FlowBuilder({ service, version, versions, teams, inventoryStatuses, issues: initialIssues, analysis: initialAnalysis, cardOptions, templates, packageChanges = [] }: Props) {
+export default function FlowBuilder({ service, version, versions, teams, verTeam, inventoryStatuses, issues: initialIssues, analysis: initialAnalysis, canTest: initialCanTest, cardOptions, templates, packageChanges = [] }: Props) {
     const { features } = usePage<SharedProps>().props;
     setFlowFeatures(features);
     const readOnly = version.status !== 'draft';
     const [flow, setFlow] = useState<Flow>(version.definition.flow);
+    const [history, setHistory] = useState<Flow[]>([]);
     const [meta, setMeta] = useState<ServiceMeta>({ name: service.name, description: service.description, category: service.category, icon: service.icon });
     const [step, setStep] = useState(readOnly ? 3 : 1);
     const [selected, setSelected] = useState<string | null>(null);
     const [dirty, setDirty] = useState(false);
     const [testing, setTesting] = useState(false);
-    const fileRef = useRef<HTMLInputElement>(null);
+    const [confirmPublish, setConfirmPublish] = useState(false);
+    const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
     const base = `/penyusun/${service.id}/versi/${version.id}`;
-    const { issues, analysis, definition, checking } = useFlowCheck(`${base}/periksa`, flow, { issues: initialIssues, analysis: initialAnalysis, definition: version.definition });
+    const { issues, analysis, definition, can_test, checking, failed } = useFlowCheck(`${base}/periksa`, flow, { issues: initialIssues, analysis: initialAnalysis, definition: version.definition, can_test: initialCanTest });
 
-    useEffect(() => { setFlow(version.definition.flow); setDirty(false); }, [version.id, version.definition]);
+    useEffect(() => { setFlow(version.definition.flow); setHistory([]); setDirty(false); }, [version.id, version.definition]);
     useEffect(() => {
         const h = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
         window.addEventListener('beforeunload', h);
         return () => window.removeEventListener('beforeunload', h);
     }, [dirty]);
 
-    const change = useCallback((f: Flow) => { setFlow(f); setDirty(true); }, []);
-    const select = useCallback((id: string | null) => { setSelected(id); if (id) setStep(4); }, []);
+    const change = useCallback((next: Flow) => {
+        setFlow((prev) => { setHistory((h) => [...h.slice(-19), prev]); return next; });
+        setDirty(true);
+    }, []);
+    const undo = useCallback(() => {
+        setHistory((h) => {
+            if (!h.length) return h;
+            const prev = h[h.length - 1];
+            setFlow(prev);
+            setDirty(true);
+            return h.slice(0, -1);
+        });
+    }, []);
+
+    useEffect(() => {
+        if (readOnly) return;
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+                const tag = (e.target as HTMLElement | null)?.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+                e.preventDefault();
+                undo();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [readOnly, undo]);
+
+    const requestRemove = useCallback((id: string) => {
+        const target = flow.nodes.find((b) => b.id === id);
+        if (!target || target.kind === 'start' || target.kind === 'end') return;
+        const hasContent = (target.form?.components.length ?? 0) > 0 || (target.later?.components.length ?? 0) > 0 || !!target.package;
+        if (hasContent) { setConfirmRemoveId(id); return; }
+        change(removeBox(flow, id));
+        if (selected === id) setSelected(null);
+    }, [flow, selected, change]);
+
     const addBox = (what: string, x?: number, y?: number) => {
         const kind = what === VERIF ? 'verif' : what === '@opd' ? 'opd' : 'team';
         const id = nextId(flow, kind === 'verif' ? 'v' : kind === 'opd' ? 'o' : 't');
         const n = flow.nodes.length - 2;
         const tasks = teams.find((t) => t.code === what)?.packages ?? [];
-        const box: FlowBox = { id, kind, x: x ?? 220 + (n % 3) * 40, y: y ?? 40 + (n % 5) * 80, ...(kind === 'team' ? { team: what, package: tasks.length === 1 ? tasks[0].code : '' } : {}) };
+        const box: FlowBox = { id, kind, x: x ?? 180 + (n % 4) * 56, y: y ?? 50 + Math.floor(n / 4) * 90 + (n % 4) * 24, ...(kind === 'team' ? { team: what, package: tasks.length === 1 ? tasks[0].code : '' } : {}) };
         change({ ...flow, nodes: [...flow.nodes, box] });
     };
 
@@ -72,8 +110,8 @@ export default function FlowBuilder({ service, version, versions, teams, invento
             preserveScroll: true, preserveState: true, onSuccess: () => { setDirty(false); then?.(); },
             onError: (e) => toast.error(Object.values(e)[0] ?? 'Draf belum tersimpan.'),
         });
-    const publish = () => {
-        if (!confirm(`Terbitkan versi ${version.number}? Permohonan baru akan memakai versi ini.`)) return;
+    const doPublish = () => {
+        setConfirmPublish(false);
         const go = () => router.post(`${base}/terbitkan`, {}, { preserveScroll: true });
         dirty ? save(go) : go();
     };
@@ -81,6 +119,9 @@ export default function FlowBuilder({ service, version, versions, teams, invento
     const box = flow.nodes.find((b) => b.id === selected);
     const patch = (p: Partial<FlowBox>) => box && change(patchBox(flow, box.id, p));
     const errors = blocking(issues).length;
+    const canRunTest = (can_test ?? (definition.phases.length > 0 && errors === 0)) && definition.phases.length > 0;
+    const startBox = flow.nodes.find((b) => b.kind === 'start');
+    const opdLabels = (startBox?.form?.components ?? []).map((c) => c.label).filter(Boolean);
 
     return (
         <CardOptionsContext.Provider value={cardOptions}>
@@ -97,51 +138,89 @@ export default function FlowBuilder({ service, version, versions, teams, invento
             {step === 2 && <TeamStep flow={flow} teams={teams} readOnly={readOnly} onChange={(codes) => change({ ...flow, teams: codes })} />}
             {(step === 3 || step === 4) && (
                 <div className={step === 3 ? 'grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[220px_minmax(0,1fr)]' : 'grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_380px]'}>
-                    {step === 3 && (readOnly ? <div /> : <Palette chosen={flow.teams ?? []} teams={teams} onAdd={addBox} />)}
+                    {step === 3 && (readOnly ? <div /> : <Palette chosen={flow.teams ?? [VERIF]} teams={teams} onAdd={addBox} />)}
                     <div className="min-w-0 space-y-2">
-                        <FlowCanvas flow={flow} analysis={analysis} issues={issues} teams={teams} readOnly={readOnly} selected={selected} onChange={change} onSelect={select} onDropBox={addBox} />
-                        <p className="text-xs text-slate-500">{checking ? 'Memeriksa…' : errors ? `${errors} hal perlu diperbaiki (lihat langkah 5).` : 'Alur siap diterbitkan.'}</p>
+                        <FlowCanvas flow={flow} analysis={analysis} issues={issues} teams={teams} verTeam={verTeam} readOnly={readOnly} selected={selected} canUndo={history.length > 0} onUndo={undo} onChange={change} onSelect={setSelected} onDropBox={addBox} onRequestRemove={requestRemove} />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-slate-500">
+                                {checking ? 'Memeriksa…' : failed ? 'Gagal memeriksa ke server. Coba simpan atau periksa koneksi.' : errors ? `${errors} hal perlu diperbaiki sebelum terbit (lihat langkah 5).` : 'Alur siap diterbitkan.'}
+                            </p>
+                            {step === 3 && selected && (
+                                <Button size="sm" variant="secondary" onClick={() => setStep(4)}><SlidersHorizontal className="size-3.5" /> Atur isi kotak terpilih</Button>
+                            )}
+                        </div>
                     </div>
                     {step === 4 && (
                         <aside className="max-h-[640px] overflow-y-auto rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft scrollbar-thin">
                             {!box && <p className="p-4 text-sm text-slate-500">Klik satu kotak di diagram untuk mengatur isinya.</p>}
-                            {box?.kind === 'team' && <fieldset disabled={readOnly}><TeamBoxPanel box={box} team={teams.find((t) => t.code === box.team)} teams={teams} materials={analysis.materials[box.id] ?? []} onChange={patch} /></fieldset>}
+                            {box?.kind === 'team' && <fieldset disabled={readOnly}><TeamBoxPanel box={box} team={teams.find((t) => t.code === box.team)} teams={teams} materials={analysis.materials[box.id] ?? []} readOnly={readOnly} onChange={patch} onRemove={() => requestRemove(box.id)} /></fieldset>}
                             {(box?.kind === 'start' || box?.kind === 'opd') && (
-                                <OpdBoxPanel box={box} flow={flow} analysis={analysis} teams={teams} templates={templates} inventoryStatuses={inventoryStatuses} readOnly={readOnly} onChange={patch} />
+                                <OpdBoxPanel box={box} flow={flow} analysis={analysis} teams={teams} templates={templates} inventoryStatuses={inventoryStatuses} readOnly={readOnly} onChange={patch} onRemove={box.kind === 'opd' ? () => requestRemove(box.id) : undefined} />
                             )}
                             {box?.kind === 'end' && (
                                 <><PanelHeader context="Kotak OPD" title="OPD menerima hasil" />
-                                    <fieldset disabled={readOnly} className="space-y-3 px-4 pb-4"><ResultSettings box={box} inventoryStatuses={inventoryStatuses} onChange={patch} /></fieldset></>
+                                <fieldset disabled={readOnly} className="space-y-3 px-4 pb-4"><ResultSettings box={box} inventoryStatuses={inventoryStatuses} onChange={patch} /></fieldset></>
                             )}
-                            {box?.kind === 'verif' && (
+                            {box?.kind === 'verif' && analysis.roles[box.id] === 'team' && (
+                                <fieldset disabled={readOnly}>
+                                    <TeamBoxPanel box={{ ...box, team: box.team || 'VER' }} team={verTeam} teams={verTeam ? [...teams, verTeam] : teams} materials={analysis.materials[box.id] ?? []} readOnly={readOnly} onChange={patch} onRemove={() => requestRemove(box.id)} />
+                                </fieldset>
+                            )}
+                            {box?.kind === 'verif' && analysis.roles[box.id] !== 'team' && (
                                 <><PanelHeader context="Kotak Tim Verifikasi" title={analysis.roles[box.id] === 'result' ? 'Susun hasil akhir' : 'Periksa berkas'} />
-                                    <p className="px-4 pb-4 text-sm text-slate-600">
-                                        Tepat sesudah kotak OPD: memeriksa berkas sebelum tim bekerja. Sesudah kotak tim: menyusun hasil akhir dari semua tim sebelum dikirim ke OPD.
-                                    </p></>
+                                <p className="px-4 pb-4 text-sm text-slate-600">
+                                    Tepat sesudah kotak OPD: memeriksa berkas sebelum tim bekerja. Di ujung segmen: menyusun hasil akhir. Di antara dua tim: berjalan sebagai langkah tim biasa dengan Tugas tim sendiri.
+                                </p></>
                             )}
                         </aside>
                     )}
                 </div>
             )}
             {step === 5 && (
-                <div className="max-w-3xl space-y-4">
-                    <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-                        <IssueList issues={issues} onPick={(i: FlowIssue) => (i.node ? select(i.node) : setStep(i.message.includes('anggota') ? 2 : 3))} />
+                <div className="grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                    <div className="space-y-4">
+                        <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+                            {errors === 0 && (
+                                <ul className="space-y-1.5 border-b border-slate-100 bg-emerald-50/40 px-4 py-3 text-xs text-emerald-800">
+                                    <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 shrink-0" /> Semua kotak di alur sudah tersambung</li>
+                                    <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 shrink-0" /> Setiap kotak tim sudah memiliki tugas</li>
+                                    <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 shrink-0" /> Ada jalur dari OPD mengajukan sampai OPD menerima hasil</li>
+                                </ul>
+                            )}
+                            <IssueList issues={issues} onPick={(i: FlowIssue) => { if (i.node) { setSelected(i.node); setStep(4); } else setStep(i.message.includes('anggota') ? 2 : 3); }} />
+                        </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="secondary" onClick={() => setTesting(true)} disabled={!definition.phases.length || errors > 0}><PlayCircle /> Uji jalan</Button>
-                        {!readOnly && (
-                            <>
-                                <Button variant="secondary" onClick={() => fileRef.current?.click()}><Upload /> Impor</Button>
-                                <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => e.target.files?.[0] && router.post(`${base}/impor`, { file: e.target.files[0] }, { forceFormData: true })} />
-                                <Button variant="accent" onClick={publish} disabled={checking || errors > 0}><Rocket /> Terbitkan</Button>
-                            </>
-                        )}
+                    <div className="space-y-4 rounded-2xl bg-white p-5 ring-1 ring-slate-200">
+                        <h3 className="text-sm font-semibold text-slate-900">Yang dilihat OPD</h3>
+                        <p className="text-sm text-slate-600">
+                            {opdLabels.length ? `Formulir pengajuan berisi: ${opdLabels.join(', ')}.` : 'OPD langsung mengajukan judul permohonan tanpa kolom tambahan di awal.'}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <Button variant="secondary" onClick={() => setTesting(true)} disabled={!canRunTest}><PlayCircle /> Uji jalan</Button>
+                            {!readOnly && <Button variant="accent" onClick={() => setConfirmPublish(true)} disabled={checking || failed || errors > 0}><Rocket /> Terbitkan layanan</Button>}
+                        </div>
+                        <p className="text-xs text-slate-500">Setelah terbit, versi ini menjadi Aktif. Perubahan berikutnya dibuat sebagai Draf baru.</p>
                     </div>
                 </div>
             )}
-            {step < 5 && <div className="mt-4 flex justify-end"><Button variant="secondary" onClick={() => setStep(step + 1)}>Lanjut</Button></div>}
+            <div className="mt-4 flex items-center justify-between">
+                {step > 1 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>Kembali</Button> : <div />}
+                {step < 5 && <Button variant="primary" onClick={() => { if (step === 1 && !meta.name.trim()) { toast.error('Isi nama layanan lebih dulu.'); return; } setStep(step + 1); }}>Lanjut</Button>}
+            </div>
+
             {testing && <TestRunDialog def={definition} layout={null} teams={teams} open onClose={() => setTesting(false)} />}
+            <Dialog open={confirmPublish} onOpenChange={setConfirmPublish} title={`Terbitkan versi ${version.number}?`}
+                description="Permohonan baru akan memakai versi ini. Permohonan yang sedang berjalan tetap memakai versi sebelumnya."
+                footer={<><Button variant="ghost" onClick={() => setConfirmPublish(false)}>Batal</Button><Button variant="accent" onClick={doPublish}><Rocket /> Terbitkan</Button></>}
+            >
+                <p className="text-sm text-slate-600">Pastikan alur dan formulir OPD sudah sesuai dengan kebutuhan layanan.</p>
+            </Dialog>
+            <Dialog open={!!confirmRemoveId} onOpenChange={(v) => !v && setConfirmRemoveId(null)} title="Hapus kotak ini?"
+                description="Kotak ini sudah memiliki pengaturan tugas atau isian formulir."
+                footer={<><Button variant="ghost" onClick={() => setConfirmRemoveId(null)}>Batal</Button><Button variant="danger" onClick={() => { if (confirmRemoveId) { change(removeBox(flow, confirmRemoveId)); if (selected === confirmRemoveId) setSelected(null); } setConfirmRemoveId(null); }}>Hapus kotak</Button></>}
+            >
+                <p className="text-sm text-slate-600">Garis yang terhubung ke kotak ini juga akan terhapus. Anda tetap bisa mengembalikannya lewat tombol Urungkan (Ctrl+Z).</p>
+            </Dialog>
         </AppLayout>
         </CardOptionsContext.Provider>
     );

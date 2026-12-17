@@ -3,14 +3,14 @@ import { ComponentValue } from '@/components/CardFields';
 import type { StageData } from './types';
 
 /**
- * Masukan dari OPD untuk satu tahap tim: isian kartu layanan yang ditujukan ke tim ini, sehingga tim tidak perlu
+ * Bahan masuk dari OPD untuk satu tahap tim: isian kartu layanan yang ditujukan ke tim ini, sehingga tim tidak perlu
  * meminta ulang lewat kartu paket. Isian rahasia tampil hanya untuk tim penerima dan hilang setelah tahap selesai.
  */
 export function StageInputs({ inputs }: { inputs: NonNullable<StageData['inputs']> }) {
     return (
         <details className="group mt-2 ml-5 rounded-lg bg-sky-50/50 ring-1 ring-sky-100">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium text-sky-900">
-                <Inbox className="size-4" /> Masukan dari OPD ({inputs.reduce((n, g) => n + g.components.length, 0)} isian)
+                <Inbox className="size-4" /> Bahan masuk dari OPD ({inputs.reduce((n, g) => n + g.components.length, 0)} isian)
                 <span className="ml-auto text-xs font-normal text-sky-700 group-open:hidden">Lihat</span>
             </summary>
             <div className="space-y-3 px-3 pb-3">

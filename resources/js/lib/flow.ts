@@ -14,7 +14,7 @@ export interface OutputDef { key: string; label: string; required?: boolean; off
 
 /** Ringkasan paket untuk penyusun: item dan kartu (beserta komponen) untuk kartu layanan dan penawaran item. */
 export interface PackageInfo {
-    code: string; name: string; description?: string | null; items: number;
+    id?: number; code: string; name: string; description?: string | null; items: number;
     item_list: { id: number; name: string; description?: string | null }[];
     outputs: OutputDef[]; inputs: string[]; version: number;
     cards: { id: number; title: string; description?: string | null; kind: string; show_when: string; components: CardComponent[] }[];

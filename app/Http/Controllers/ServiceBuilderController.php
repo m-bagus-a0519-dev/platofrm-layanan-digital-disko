@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\Service;
 use App\Models\ServiceVersion;
-use App\Support\AiGuide;
 use App\Support\BuilderPresenter;
 use App\Support\ServiceTemplates;
 use App\Workflow\ComponentRules;
@@ -147,27 +146,6 @@ class ServiceBuilderController extends Controller
 
         return response()->streamDownload(fn () => print (json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             Str::slug($service->name)."-v{$version->number}.json", ['Content-Type' => 'application/json']);
-    }
-
-    /** Panduan AI dinamis (lihat App\Support\AiGuide). Dengan versi: draf itu ikut disertakan agar AI bisa mengubahnya. */
-    public function aiGuide()
-    {
-        return $this->guide(null, null);
-    }
-
-    public function aiGuideForVersion(Service $service, ServiceVersion $version)
-    {
-        abort_unless($version->service_id === $service->id, 404);
-
-        return $this->guide($service, $version);
-    }
-
-    private function guide(?Service $service, ?ServiceVersion $version)
-    {
-        $md = AiGuide::markdown($service, $version);
-        Activity::log(null, 'ai_guide', 'Panduan AI penyusun diunduh'.($service ? " untuk {$service->name} v{$version->number}" : '').'.', true);
-
-        return response()->streamDownload(fn () => print ($md), AiGuide::filename($service, $version), ['Content-Type' => 'text/markdown; charset=UTF-8']);
     }
 
     /** Impor definisi (mis. hasil rancangan AI) ke draf. */

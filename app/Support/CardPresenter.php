@@ -68,7 +68,7 @@ final class CardPresenter
     /** Isian kartu layanan untuk tahap tim (penerima atau isian baku paketnya), dikelompokkan per kartu. */
     public static function stageInputs(RequestStage $s, ServiceRequest $r, User $u): array
     {
-        $serviceCards = $r->cards->whereIn('purpose', ['service', 'followup']);
+        $serviceCards = $r->cards->whereIn('purpose', ['service', 'followup', 'opd_stage']);
         if ($serviceCards->isEmpty()) {
             return [];
         }

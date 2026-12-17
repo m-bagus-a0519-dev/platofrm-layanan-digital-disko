@@ -3,10 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    @php($brandLogo = \App\Support\Branding::logoUrl())
-    <title inertia>{{ \App\Support\Branding::get('name') }}</title>
-    @if ($brandLogo)
-        <link rel="icon" href="{{ $brandLogo }}">
+    <meta name="theme-color" content="#14306b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    @php($brand = \App\Support\Branding::data())
+    <title inertia>{{ $brand['name'] }}</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    @if ($brand['logo'])
+        <link rel="icon" href="{{ $brand['logo'] }}">
     @else
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     @endif

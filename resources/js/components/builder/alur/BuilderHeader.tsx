@@ -1,14 +1,17 @@
 import { Link, router } from '@inertiajs/react';
-import { Download, Save } from 'lucide-react';
+import { Download, Save, Upload } from 'lucide-react';
+import { useRef } from 'react';
+import { Slot } from '@/components/Slot';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonClass } from '@/components/ui/button';
 import { cn, formatDate } from '@/lib/utils';
 
-/** Kepala penyusun alur: nama, status versi, pilihan versi, ekspor, simpan draf. */
+/** Kepala penyusun alur: nama, status versi, pilihan versi, ekspor, impor, simpan draf. */
 export function BuilderHeader({ serviceId, version, versions, name, dirty, readOnly, onSave }: {
     serviceId: number; version: { id: number; number: number; status: string }; versions: { id: number; number: number; status: string; published_at?: string | null }[];
     name: string; dirty: boolean; readOnly: boolean; onSave: () => void;
 }) {
+    const fileRef = useRef<HTMLInputElement>(null);
     const base = `/penyusun/${serviceId}/versi/${version.id}`;
     return (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -25,6 +28,13 @@ export function BuilderHeader({ serviceId, version, versions, name, dirty, readO
                     {versions.map((v) => <option key={v.id} value={v.id}>{v.status === 'draft' ? 'Draf' : v.status === 'published' ? `Aktif (sejak ${formatDate(v.published_at)})` : `Lama v${v.number}`}</option>)}
                 </select>
                 <a href={`${base}/ekspor`} className={buttonClass({ variant: 'secondary' })}><Download /> Ekspor</a>
+                <Slot name="builder.toolbar" />
+                {!readOnly && (
+                    <>
+                        <Button variant="secondary" onClick={() => fileRef.current?.click()}><Upload /> Impor</Button>
+                        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => e.target.files?.[0] && router.post(`${base}/impor`, { file: e.target.files[0] }, { forceFormData: true })} />
+                    </>
+                )}
                 {readOnly
                     ? <Button onClick={() => router.post(`${base}/draf`)}>Buat draf dari versi ini</Button>
                     : <Button variant="secondary" onClick={onSave} disabled={!dirty}><Save /> Simpan draf</Button>}

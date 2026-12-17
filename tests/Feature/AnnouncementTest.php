@@ -44,7 +44,7 @@ class AnnouncementTest extends TestCase
         $this->actingAs($this->u($from))->post('/pemberitahuan', $extra + [
             'kind' => 'pemeriksaan', 'title' => 'Pemindaian kerentanan situs',
             'body' => 'Tim akan memindai situs OPD. Mohon tidak melakukan pembaruan selama pemindaian.',
-            'starts_on' => '2026-12-15', 'ends_on' => '2026-12-16', 'needs_ack' => true,
+            'starts_on' => today()->toDateString(), 'ends_on' => today()->addDay()->toDateString(), 'needs_ack' => true,
             'opd_ids' => [$this->opd('opd.bkd@spbe.test'), $this->opd('opd.dinkes@spbe.test')],
         ])->assertSessionHasNoErrors()->assertRedirect();
 

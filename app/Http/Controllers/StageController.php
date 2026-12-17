@@ -41,11 +41,11 @@ class StageController extends Controller
             'verify' => $this->verify($request, $stage),
             'return' => $this->run(fn () => $this->engine->returnToOpd($stage, $request->validate(['note' => 'required|string|max:2000'])['note']), 'Berkas dikembalikan ke OPD.'),
             'reject' => $this->run(fn () => $this->engine->reject($stage, $request->validate(['note' => 'required|string|max:2000'])['note']), 'Permohonan ditolak.'),
-            'accept' => $this->run(fn () => $this->engine->accept($stage), 'Tahap mulai dikerjakan.'),
+            'accept' => $this->run(fn () => $this->engine->accept($stage), 'Langkah mulai dikerjakan.'),
             'show-card' => $this->run(function () use ($request, $stage) {
                 $d = $request->validate(['card_id' => 'required|integer', 'message' => 'nullable|string|max:2000']);
                 $this->engine->showCard($stage, $d['card_id'], $d['message'] ?? null);
-            }, 'Kartu ditampilkan ke OPD.'),
+            }, 'Formulir ditampilkan ke OPD.'),
             'message' => $this->run(function () use ($request, $stage) {
                 $d = $request->validate(['message' => 'required|string|max:4000', 'needs_reply' => 'boolean']);
                 $this->engine->messageOpd($stage, $d['message'], (bool) ($d['needs_reply'] ?? false));
@@ -56,11 +56,11 @@ class StageController extends Controller
                 // Keluaran paket (Fitur baris 36): berkas atau tautan per kunci keluaran.
                 $outputs = array_filter($request->file('outputs', []) + ($d['output_links'] ?? []));
                 $this->engine->complete($stage, $d['note'] ?? null, $d['info_status'] ?? 'berhasil', $d['info_message'] ?? null, $outputs);
-            }, 'Tahap selesai dan diserahterimakan.'),
+            }, 'Langkah selesai dan diserahterimakan.'),
             'send-back' => $this->run(function () use ($request, $stage) {
                 $d = $request->validate(['target' => 'required|string', 'note' => 'required|string|max:2000']);
                 $this->engine->sendBack($stage, $d['target'], $d['note']);
-            }, 'Masalah dikirim ke tahap sebelumnya untuk ditinjau ulang.'),
+            }, 'Masalah dikirim ke langkah sebelumnya untuk ditinjau ulang.'),
             'resolve-review' => $this->run(function () use ($request, $stage) {
                 $d = $request->validate(['decision' => 'required|in:'.implode(',', array_keys(ResolveReview::DECISIONS)), 'note' => 'required|string|max:2000']);
                 $this->engine->resolveReview($stage, $d['decision'], $d['note']);
@@ -69,11 +69,11 @@ class StageController extends Controller
             'reassign' => $this->run(function () use ($request, $stage) {
                 $d = $request->validate(['user_id' => 'required|integer']);
                 $this->engine->reassign($stage, User::findOrFail($d['user_id']));
-            }, 'Penanggung jawab tahap dialihkan.'),
+            }, 'Penanggung jawab langkah dialihkan.'),
             'consolidate' => $this->run(function () use ($request, $stage) {
                 $d = $request->validate(['title' => 'required|string|max:200', 'file' => 'nullable|file|mimes:pdf|max:'.config('portal.max_upload_kb'), 'link' => 'nullable|url', 'note' => 'nullable|string|max:4000']);
                 $this->engine->consolidate($stage, $d['title'], $request->file('file'), $d['link'] ?? null, $d['note'] ?? null);
-            }, 'Hasil resmi terkirim ke OPD.'),
+            }, 'Hasil akhir terkirim ke OPD.'),
             default => abort(404),
         };
     }

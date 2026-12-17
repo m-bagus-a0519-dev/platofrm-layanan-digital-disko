@@ -2,13 +2,29 @@ import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 
+const corePages = import.meta.glob('./pages/**/*.tsx');
+const modulePages = import.meta.glob('../../modules/*/resources/js/pages/**/*.tsx');
+
+function resolveModulePage(name: string) {
+    const [modKey, pagePath] = name.slice('modul::'.length).split('/', 2);
+    const rest = name.slice(`modul::${modKey}/`.length);
+    const hit = Object.entries(modulePages).find(([k]) => {
+        const m = k.match(/\.\.\/\.\.\/modules\/([^/]+)\/resources\/js\/pages\/(.+)\.tsx$/);
+        return m && m[1].toLowerCase() === modKey.toLowerCase() && m[2] === rest;
+    });
+    if (!hit) throw new Error(`Halaman modul tidak ditemukan: ${name} (${pagePath ?? ''})`);
+    return hit[1]();
+}
+
 createInertiaApp({
     // Nama portal ditambahkan oleh <PageTitle> karena bisa diubah superadmin.
     title: (title) => title,
     resolve: (name) => {
+        if (name.startsWith('modul::')) {
+            return resolveModulePage(name) as never;
+        }
         // Dimuat per halaman supaya penyusun alur (React Flow + ELK) tidak membebani halaman lain.
-        const pages = import.meta.glob('./pages/**/*.tsx');
-        const page = pages[`./pages/${name}.tsx`];
+        const page = corePages[`./pages/${name}.tsx`];
         if (!page) throw new Error(`Halaman tidak ditemukan: ${name}`);
         return page() as never;
     },
@@ -17,3 +33,12 @@ createInertiaApp({
     },
     progress: { color: '#f5b83d' },
 });
+
+// Daftarkan Service Worker PWA (hanya di konteks aman / localhost; tidak meng-cache data Inertia).
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && (window.isSecureContext || window.location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+            // Abaikan bila SW diblokir kebijakan peramban lokal.
+        });
+    });
+}

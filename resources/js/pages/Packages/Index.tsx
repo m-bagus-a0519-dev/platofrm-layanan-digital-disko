@@ -22,7 +22,7 @@ export default function PackagesIndex({ teams }: { teams: T[] }) {
     return (
         <AppLayout title="Tugas tim" active="paket">
             <PageHeader title="Tugas tim" description="Tugas yang bisa dikerjakan tiap tim: data yang dibutuhkan, formulir untuk OPD, dan hasil kerja tim. Admin website memakainya untuk menyusun layanan."
-                actions={ownTeams.length ? <Button onClick={() => setOpen(true)}><Plus /> Paket baru</Button> : undefined} />
+                actions={ownTeams.length ? <Button onClick={() => setOpen(true)}><Plus /> Tugas tim baru</Button> : undefined} />
             <div className="space-y-8">
                 {teams.map((t) => (
                     <section key={t.id}>
@@ -30,7 +30,7 @@ export default function PackagesIndex({ teams }: { teams: T[] }) {
                             <span className={cn('size-2.5 rounded-full', tc(t.color).dot)} /> {t.full_name}
                         </h2>
                         {t.packages.length === 0 ? (
-                            <div className="rounded-2xl bg-white ring-1 ring-slate-200"><EmptyState icon={<PackageIcon />} title="Belum ada paket">Tambahkan paket agar tim ini bisa dipakai di layanan dinas.</EmptyState></div>
+                            <div className="rounded-2xl bg-white ring-1 ring-slate-200"><EmptyState icon={<PackageIcon />} title="Belum ada tugas tim">Tambahkan tugas tim agar tim ini bisa dipakai di layanan dinas.</EmptyState></div>
                         ) : (
                             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                                 {t.packages.map((p) => (
@@ -42,7 +42,7 @@ export default function PackagesIndex({ teams }: { teams: T[] }) {
                                         {p.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{p.description}</p>}
                                         <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                                             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">{p.items} item</span>
-                                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">{p.cards} kartu</span>
+                                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">{p.cards} formulir</span>
                                             {p.card_kinds.submission && <span className="rounded-md bg-brand-50 px-2 py-0.5 text-brand-700">saat pengajuan</span>}
                                             {p.card_kinds.manual && <span className="rounded-md bg-gold-50 px-2 py-0.5 text-gold-600">manual</span>}
                                         </div>
@@ -53,10 +53,10 @@ export default function PackagesIndex({ teams }: { teams: T[] }) {
                     </section>
                 ))}
             </div>
-            <Dialog open={open} onOpenChange={setOpen} title="Paket baru" footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Batal</Button><Button disabled={!form.data.name || form.processing} onClick={() => form.post('/paket')}>Buat paket</Button></>}>
+            <Dialog open={open} onOpenChange={setOpen} title="Tugas tim baru" footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Batal</Button><Button disabled={!form.data.name || form.processing} onClick={() => form.post('/paket')}>Buat paket</Button></>}>
                 <div className="space-y-4">
                     <Field label="Tim"><Select value={form.data.team_id} onChange={(e) => form.setData('team_id', Number(e.target.value))}>{ownTeams.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</Select></Field>
-                    <Field label="Nama paket" required><Input value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder="Pembuatan sertifikat SSL" /></Field>
+                    <Field label="Nama tugas tim" required><Input value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder="Pembuatan sertifikat SSL" /></Field>
                 </div>
             </Dialog>
         </AppLayout>

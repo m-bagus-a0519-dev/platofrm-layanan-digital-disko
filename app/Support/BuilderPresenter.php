@@ -43,7 +43,7 @@ final class BuilderPresenter
                     $items = $sp ? collect($sp['items']) : $p->items->map->only(['id', 'name', 'description']);
 
                     return [
-                        'code' => $p->code, 'name' => $sp['name'] ?? $p->name, 'description' => $sp['description'] ?? $p->description,
+                        'id' => $p->id, 'code' => $p->code, 'name' => $sp['name'] ?? $p->name, 'description' => $sp['description'] ?? $p->description,
                         'items' => $items->count(),
                         'item_list' => $items->map(fn ($i) => ['id' => $i['id'], 'name' => $i['name'], 'description' => $i['description'] ?? null])->values(),
                         'outputs' => $sp['outputs'] ?? $p->outputs ?? [], 'needs' => TeamTaskRules::needsOf($p), 'inputs' => $sp['inputs'] ?? $p->inputs ?? [], 'version' => $sp['version'] ?? $p->version,
@@ -53,8 +53,18 @@ final class BuilderPresenter
                 })->values(),
             ])->values(),
             'verCards' => Card::whereIn('package_id', Package::where('team_id', $ver->id)->pluck('id'))->where('show_when', 'submission')->get(['id', 'title', 'description', 'components']),
+            'verTeam' => [
+                'code' => $ver->code, 'name' => $ver->name, 'full_name' => $ver->fullName(), 'color' => $ver->color, 'admins' => $ver->workers()->count(), 'parent' => null,
+                'packages' => Package::with(['cards', 'items'])->where('team_id', $ver->id)->where('is_active', true)->get()->map(fn ($p) => [
+                    'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'description' => $p->description,
+                    'items' => $p->items->count(), 'item_list' => $p->items->map(fn ($i) => ['id' => $i->id, 'name' => $i->name, 'description' => $i->description])->values(),
+                    'outputs' => $p->outputs ?? [], 'needs' => TeamTaskRules::needsOf($p), 'inputs' => $p->inputs ?? [], 'version' => $p->version,
+                    'cards' => $p->cards->map(fn ($c) => ['id' => $c->id, 'title' => $c->title, 'description' => $c->description, 'kind' => $c->kind, 'show_when' => $c->show_when, 'components' => $c->components ?? []])->values(),
+                ])->values(),
+            ],
             'issues' => $checked['issues'],
             'analysis' => $checked['analysis'],
+            'canTest' => $checked['can_test'] ?? false,
             'standardFields' => config('workflow.standard_fields'),
             'packageChanges' => self::packageChanges($version),
             'inventoryStatuses' => config('workflow.inventory_statuses'),

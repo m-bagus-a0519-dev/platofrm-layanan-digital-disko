@@ -1,7 +1,8 @@
-import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { Bot, Eye, EyeOff, Plus, Siren } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { Eye, EyeOff, Plus, Siren } from 'lucide-react';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
+import { Slot } from '@/components/Slot';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonClass } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -9,7 +10,6 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/misc';
 import AppLayout from '@/layouts/AppLayout';
-import type { SharedProps } from '@/types';
 import { cn } from '@/lib/utils';
 
 interface Svc {
@@ -27,11 +27,7 @@ export default function ServicesIndex({ services }: { services: Svc[] }) {
                 description="Gambar alur layanan antar tim tanpa koding. Setiap perubahan dibuat sebagai draf; permohonan yang sedang berjalan tetap memakai versinya."
                 actions={
                     <>
-                        {usePage<SharedProps>().props.features.includes('panduan_ai') && (
-                            <a href="/penyusun/panduan-ai" className={buttonClass({ variant: 'secondary' })} title="Berisi daftar tim dan paket terkini. Tempel ke AI, lalu impor JSON hasilnya ke draf.">
-                                <Bot /> Unduh panduan AI
-                            </a>
-                        )}
+                        <Slot name="services.index.actions" />
                         <Button onClick={() => setOpen(true)}><Plus /> Layanan baru</Button>
                     </>
                 }
@@ -49,7 +45,7 @@ export default function ServicesIndex({ services }: { services: Svc[] }) {
                                     {s.emergency && <Badge tone="red"><Siren className="size-3" /> Darurat</Badge>}
                                     {s.active_version && !s.is_active && <Badge>Disembunyikan</Badge>}
                                 </div>
-                                <p className="mt-0.5 truncate text-sm text-slate-500">{s.category ?? 'Tanpa kategori'} — {s.phases} fase — {s.requests_count} permohonan</p>
+                                <p className="mt-0.5 truncate text-sm text-slate-500">{s.category ?? 'Tanpa kategori'} — {s.phases} bagian — {s.requests_count} permohonan</p>
                             </div>
                             <div className="flex gap-2">
                                 {s.active_version && (

@@ -12,6 +12,7 @@ use App\Workflow\CardService;
 use App\Workflow\PhaseManager;
 use App\Workflow\RequestStatusResolver;
 use App\Workflow\StageGuard;
+use App\Workflow\StageScheduler;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RespondCard
 {
-    public function __construct(private StageGuard $guard, private CardService $cards, private PhaseManager $phases, private RequestStatusResolver $status) {}
+    public function __construct(private StageGuard $guard, private CardService $cards, private PhaseManager $phases, private RequestStatusResolver $status, private StageScheduler $scheduler) {}
 
     public function handle(CardInstance $ci, array $values, array $files, User $user, array $items = []): void
     {
@@ -46,6 +47,8 @@ class RespondCard
                 'perbaikan' => $this->afterRepair($r, $stage),
                 'opening' => $this->phases->openFromOpd($r),
                 'tanya_opd' => CardService::setStatus($stage, 'review'),
+                'followup' => $this->afterFollowup($r, $stage),
+                'opd_stage' => $this->afterOpdStage($r, $stage),
                 default => $stage ? $this->cards->syncWaitingOpd($stage) : null,
             };
             CardResponded::dispatch($r, $ci);
@@ -57,5 +60,30 @@ class RespondCard
         CardService::setStatus($ver, 'in_progress');
         RequestStage::where('service_request_id', $r->id)->where('notice', 'berkas_dikembalikan')->update(['notice' => null]);
         $this->status->sync($r);
+    }
+
+    /** Sinkronkan semua tahap tim yang sedang menunggu OPD (mendukung tim paralel yang menunggu formulir susulan bersama). */
+    private function afterFollowup($r, ?RequestStage $stage): void
+    {
+        RequestStage::where('service_request_id', $r->id)
+            ->where('type', 'team')
+            ->whereIn('status', StageGuard::STARTED)
+            ->get()
+            ->each(fn ($st) => $this->cards->syncWaitingOpd($st));
+        if ($stage) {
+            $this->cards->syncWaitingOpd($stage);
+        }
+        $this->status->sync($r);
+    }
+
+    /** Cabang OPD selesai begitu OPD mengirim formulirnya; penerusnya langsung dijadwalkan (docs/09 poin 1). */
+    private function afterOpdStage($r, ?RequestStage $stage): void
+    {
+        if (! $stage) {
+            return;
+        }
+        CardService::setStatus($stage, 'done', ['completed_at' => now()]);
+        Activity::log($r, 'stage_completed', "OPD menyelesaikan langkah \"{$stage->name}\".");
+        $this->scheduler->advance($r);
     }
 }

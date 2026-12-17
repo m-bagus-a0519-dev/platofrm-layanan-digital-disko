@@ -15,7 +15,7 @@ export function ResultList({ results }: { results: ResultData[] }) {
     const [reissue, setReissue] = useState<ResultData | null>(null);
     return (
         <ListCard className="overflow-hidden ring-emerald-200" description="Dokumen resmi dan hasil layanan untuk permohonan ini."
-            title={<span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-emerald-600" /> Hasil resmi</span>}>
+            title={<span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-emerald-600" /> Hasil akhir</span>}>
             {results.map((res) => (
                 <li key={res.id} className={cn('flex items-start gap-3 px-5 py-3.5', res.replaced && 'opacity-60')}>
                     <FileText className="mt-0.5 size-5 shrink-0 text-emerald-600" />

@@ -12,7 +12,8 @@ export type Action =
     | { type: 'send_back'; targets: { key: string; name: string; team: string }[] }
     | { type: 'dismiss_notice' } | { type: 'resolve_review' }
     | { type: 'consolidate'; result_label: string; is_last: boolean; next?: string | null }
-    | { type: 'reassign'; current?: number | null; members: { id: number; name: string }[] };
+    | { type: 'reassign'; current?: number | null; members: { id: number; name: string }[] }
+    | { type: 'skip_stage' };
 
 export type ActionOf<T extends Action['type']> = Extract<Action, { type: T }>;
 

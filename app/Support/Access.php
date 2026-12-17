@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\Role;
+use App\Modules\Menu;
 use App\Models\Package;
 use App\Models\RequestStage;
 use App\Models\ServiceRequest;
@@ -22,6 +23,10 @@ class Access
 
     public static function canActOnStage(User $u, RequestStage $s): bool
     {
+        // Langkah cabang OPD hanya diselesaikan oleh OPD pemohon lewat formulirnya (docs/09 poin 1).
+        if ($s->type === 'opd') {
+            return false;
+        }
         if ($u->isSuperadmin()) {
             return true;
         }
@@ -56,12 +61,12 @@ class Access
     }
 
     /**
-     * Mengubah paket: anggota unit pemilik paket (semua setara), kecuali bila koordinator menunjuk pengelola paket
-     * di unit itu; maka hanya pengelola yang ditunjuk. Admin website hanya melihat. Superadmin selalu boleh.
+     * Mengubah paket/tugas tim: anggota unit pemilik (atau pengelola yang ditunjuk koordinator),
+     * admin website (atas nama tim, tercatat di audit — docs/09 poin 6), dan superadmin.
      */
     public static function canManagePackage(User $u, Package $p): bool
     {
-        if ($u->isSuperadmin()) {
+        if ($u->hasRole(Role::Superadmin, Role::AdminWeb)) {
             return true;
         }
         if (! in_array($p->team_id, $u->workTeamIds(), true)) {
@@ -115,6 +120,6 @@ class Access
             $items[] = ['key' => 'audit', 'label' => 'Jejak audit', 'href' => '/admin/audit', 'icon' => 'scroll-text', 'group' => 'Sistem'];
         }
 
-        return $items;
+        return array_merge($items, Menu::forUser($u));
     }
 }

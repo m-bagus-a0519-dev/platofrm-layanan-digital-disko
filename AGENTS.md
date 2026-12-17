@@ -15,6 +15,7 @@ masuk lewat **sakelar fitur**.
 
 ## Penyederhanaan (15 Des) — wajib dibaca sebelum menambah fitur
 
+- **Pelonggaran aturan alur (`docs/09-pelonggaran-aturan-alur.md`):** poin 1–6 & 8 sudah diterapkan (termasuk model tunggal Kebutuhan jenis `catalog` + Hasil kerja, `LegacyTaskMigrator` / `php artisan portal:migrasi-tugas-tim`, dan sakelar `editor_paket_lama` nonaktif bawaan) (kotak OPD gerbang vs cabang `type: opd`, Tim Verifikasi di tengah = tim biasa, langkah opsional bisa dilewati koordinator lewat `Actions/SkipStage`, kebutuhan tak cocok jadi peringatan + formulir susulan otomatis, validasi bertingkat `can_test`, admin web boleh ubah Tugas tim atas nama tim).
 - **Pembekuan fitur:** tidak menambah jenis isian, aksi, atau aturan baru sampai 3–5 layanan nyata berjalan.
 - **Editor diagram = pusat penyusunan.** Tampilan kolom hanya ringkasan baca-saja; layanan sederhana cukup satu fase.
 - **Aturan pemeriksaan satu sumber di server** (`DefinitionValidator`, `ServiceCardValidator`, `StageRulesValidator`). Penyusun memanggil `POST /penyusun/{service}/versi/{version}/periksa` (hook `components/builder/useIssues.ts`; penyusun alur `components/builder/alur/useFlowCheck.ts`, aturannya di `app/Workflow/Flow/`). Jangan menulis ulang aturan di TypeScript.
@@ -85,6 +86,9 @@ masuk lewat **sakelar fitur**.
 | Pemeriksaan aturan tahap (penutupan, opsional mengikuti isian, masukan paket) | `app/Workflow/StageRulesValidator.php` (cermin `resources/js/lib/stage-rules-validate.ts`) |
 | Item kebutuhan yang ditawarkan per fase (pengajuan atau kartu pembuka) | `app/Workflow/ItemOffer.php`, `app/Support/OpeningItems.php`; sumber katalog item di `app/Support/CatalogOptions.php` |
 | Batas unggah yang tampil dan dicek | `app/Support/Uploads.php`; server lokal: `config/php/portal.ini` lewat `jalankan.bat` |
+| Fondasi modul & plugin (`docs/08`, M0 & M1) | `app/Modules/{ModuleRegistry,ModuleServiceProvider,Menu,Slots}.php`, `resources/js/components/Slot.tsx`, `modules/Ai/` (`modul_ai`) |
+| Panduan uji menyeluruh untuk agent | `docs/11-instruksi-uji-menyeluruh-agent.md` |
+| PWA (manifest dinamis, Service Worker aman Inertia, halaman offline, ikon) | `BrandingController::manifest` (`/manifest.webmanifest`), `public/sw.js`, `public/offline.html`, `public/icons/*`, registrasi di `resources/js/app.tsx` |
 | Identitas portal (nama, subjudul, instansi, logo) | `app/Support/Branding.php` (nilai di tabel `site_settings` lewat `App\Models\SiteSetting`, bawaan di `config/portal.php` → `branding`), halaman `Admin/BrandingController` |
 | Data permohonan yang dikirim ke React | `app/Support/RequestPresenter.php` (ringkasan/detail), `app/Support/StageActionsPresenter.php` (tombol tindakan per tahap) |
 | Pemberitahuan kegiatan atas inisiatif dinas ke OPD (bukan permohonan) | `app/Http/Controllers/AnnouncementController.php`, `app/Models/Announcement.php` (pivot `announcement_opd` = OPD tujuan + konfirmasi) |

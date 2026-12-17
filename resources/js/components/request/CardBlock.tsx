@@ -104,10 +104,10 @@ function CloseCard({ id }: { id: number }) {
     const errs = form.errors as Record<string, string>;
     return (
         <div className="flex justify-end border-t border-slate-100 pt-3">
-            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}><XCircle /> Tutup kartu tanpa jawaban</Button>
+            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}><XCircle /> Tutup formulir tanpa jawaban</Button>
             {open && (
-                <FormDialog onClose={() => setOpen(false)} title="Tutup kartu" icon={<XCircle />} submitLabel="Tutup kartu" processing={form.processing}
-                    description="Pakai bila OPD tidak merespons, kartu salah kirim, atau data sudah diterima lewat jalur lain. OPD menerima pemberitahuan beserta alasannya."
+                <FormDialog onClose={() => setOpen(false)} title="Tutup formulir" icon={<XCircle />} submitLabel="Tutup formulir" processing={form.processing}
+                    description="Pakai bila OPD tidak merespons, formulir salah kirim, atau data sudah diterima lewat jalur lain. OPD menerima pemberitahuan beserta alasannya."
                     disabled={!form.data.reason.trim()} onSubmit={() => form.post(`/kartu/${id}/tutup`, { preserveScroll: true, onSuccess: () => setOpen(false) })}>
                     <Field label="Alasan" required error={errs.reason}>
                         <Textarea rows={3} maxLength={500} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />

@@ -24,7 +24,7 @@ class CardController extends Controller
         }
         $engine->respondCard($card, $request->input('values', []), $request->file('files', []), $request->user(), $items);
 
-        return back()->with('success', $card->purpose === 'opening' ? 'Fase berikutnya dibuka.' : 'Kartu terkirim.');
+        return back()->with('success', $card->purpose === 'opening' ? 'Permohonan dilanjutkan.' : 'Formulir terkirim.');
     }
 
     /** Tim pemilik tahap (atau superadmin) menutup kartu yang tidak lagi ditunggu jawabannya. */
@@ -34,6 +34,6 @@ class CardController extends Controller
         $d = $request->validate(['reason' => 'required|string|max:500']);
         $engine->closeCard($card, $d['reason'], $request->user());
 
-        return back()->with('success', 'Kartu ditutup. OPD sudah diberi tahu.');
+        return back()->with('success', 'Formulir ditutup. OPD sudah diberi tahu.');
     }
 }

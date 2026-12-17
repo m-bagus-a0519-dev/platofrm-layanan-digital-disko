@@ -7,8 +7,9 @@ use App\Workflow\TeamTaskRules;
 use Illuminate\Support\Collection;
 
 /**
- * "Data mengikuti garis": untuk setiap kebutuhan tugas di kotak tim, tentukan sumbernya — hasil kerja bernama sama
- * dari tim sebelumnya, atau isian formulir di kotak OPD sebelumnya. Yang tidak keduanya = belum ditanyakan.
+ * "Data mengikuti garis": untuk setiap kebutuhan tugas di kotak tim (termasuk Verifikasi di tengah), tentukan sumbernya —
+ * hasil kerja bernama sama dari tim sebelumnya, atau isian formulir di kotak OPD sebelumnya (gerbang maupun cabang).
+ * Yang tidak keduanya = belum ditanyakan (peringatan, dan otomatis menjadi formulir susulan saat tim mulai).
  */
 final class FlowNeeds
 {
@@ -24,7 +25,10 @@ final class FlowNeeds
     /** @var array<string, list<array{need: string, label: string, teams: list<string>}>> per kotak OPD */
     public array $unasked = [];
 
-    /** @param  Collection<string, Package>  $packages  menurut kode */
+    /** @var array<string, list<array{need: string, label: string}>> kebutuhan belum ditanyakan per kotak tim */
+    public array $unaskedByStage = [];
+
+    /** @param Collection<string, Package> $packages menurut kode */
     public function __construct(private FlowGraph $graph, private Collection $packages)
     {
         $pending = []; // kebutuhan => [kotak OPD, label, tim]
@@ -32,6 +36,10 @@ final class FlowNeeds
             foreach ($segment['teams'] as $id) {
                 $pkg = $this->package($id);
                 foreach ($pkg ? TeamTaskRules::needsOf($pkg) : [] as $need) {
+                    // Kebutuhan jenis katalog (docs/09 poin 8a) ditawarkan sebagai pilihan katalog / item, bukan kolom teks.
+                    if (($need['kind'] ?? 'data') === 'catalog') {
+                        continue;
+                    }
                     $this->resolve($id, $i, $need, $pending);
                 }
             }
@@ -58,7 +66,7 @@ final class FlowNeeds
             foreach ($pkg?->outputs ?? [] as $o) {
                 $ref = "{$pkg->code}:{$o['key']}";
                 if (Label::norm($o['label']) === $key || ($need['from'] ?? null) === $ref) {
-                    $this->materials[$id][] = ['need' => $key, 'label' => $need['label'], 'source' => 'tim', 'from' => $this->graph->nodes[$producer]['team'] ?? ''];
+                    $this->materials[$id][] = ['need' => $key, 'label' => $need['label'], 'source' => 'tim', 'from' => $this->graph->teamCode($producer)];
                     $this->reads[$id][] = $ref;
 
                     return;
@@ -66,19 +74,26 @@ final class FlowNeeds
             }
         }
         $this->fromOpd[$id][] = $key;
-        $asked = $this->asked($key, $segment);
+        $asked = $this->asked($key, $segment, $id);
         $this->materials[$id][] = ['need' => $key, 'label' => $need['label'], 'source' => $asked ? 'opd' : 'belum'];
         if (! $asked) {
+            $this->unaskedByStage[$id][] = ['need' => $key, 'label' => $need['label']];
             $pending[$key] ??= ['opd' => $this->graph->segments[$segment]['source'], 'label' => $need['label'], 'teams' => []];
-            $pending[$key]['teams'][] = $this->graph->nodes[$id]['team'] ?? '';
+            $pending[$key]['teams'][] = $this->graph->teamCode($id);
         }
     }
 
-    /** Sudah ditanyakan di formulir kotak OPD bagian ini atau sebelumnya. */
-    private function asked(string $need, int $segment): bool
+    /** Sudah ditanyakan di formulir kotak OPD gerbang bagian ini/sebelumnya, atau kotak OPD cabang di jalur sebelumnya. */
+    private function asked(string $need, int $segment, string $stageId): bool
     {
+        $opdIds = [];
         for ($i = 0; $i <= $segment; $i++) {
-            $node = $this->graph->nodes[$this->graph->segments[$i]['source']];
+            $opdIds[] = $this->graph->segments[$i]['source'];
+        }
+        $opdIds = [...$opdIds, ...$this->graph->branchOpdsBefore($stageId)];
+
+        foreach ($opdIds as $oid) {
+            $node = $this->graph->nodes[$oid] ?? [];
             foreach (['form', 'later'] as $where) {
                 foreach ($node[$where]['components'] ?? [] as $c) {
                     if (in_array($need, self::provides($c), true)) {
@@ -94,8 +109,8 @@ final class FlowNeeds
     private function package(string $id): ?Package
     {
         $node = $this->graph->nodes[$id];
-        $pkg = $this->packages[$node['package'] ?? ''] ?? null;
+        $pkg = $this->packages->get($node['package'] ?? '');
 
-        return $pkg && $pkg->team?->code === ($node['team'] ?? null) ? $pkg : null;
+        return $pkg && $pkg->team?->code === $this->graph->teamCode($id) ? $pkg : null;
     }
 }

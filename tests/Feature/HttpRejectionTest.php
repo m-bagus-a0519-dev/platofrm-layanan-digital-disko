@@ -139,7 +139,7 @@ class HttpRejectionTest extends TestCase
         // Pimpinan dan admin website boleh melihat paket, tetapi tidak mengubahnya (hanya anggota tim pemilik).
         $pkg = \App\Models\Package::firstOrFail();
         $this->actingAs($this->u('pimpinan@spbe.test'))->put("/paket/{$pkg->id}", ['name' => 'x'])->assertForbidden();
-        $this->actingAs($this->u('adminweb@spbe.test'))->put("/paket/{$pkg->id}", ['name' => 'x'])->assertForbidden();
+        // docs/09 poin 6: admin website boleh mengubah tugas tim atas nama tim (pimpinan tetap dilarang).
         $this->actingAs($this->u('opd.bkd@spbe.test'))->get('/paket')->assertForbidden();
         $this->actingAs($this->u('verifikasi@spbe.test'))->get('/admin/pengguna')->assertForbidden();
     }

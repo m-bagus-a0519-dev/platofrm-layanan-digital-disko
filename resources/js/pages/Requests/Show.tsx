@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { AlertTriangle, Ban, FileArchive, MessageSquareWarning } from 'lucide-react';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
+import { Slot } from '@/components/Slot';
 import { CardBlock } from '@/components/request/CardBlock';
 import { FlowTab } from '@/components/request/FlowTab';
 import { InquiryList } from '@/components/request/InquiryList';
@@ -47,6 +48,7 @@ export default function RequestShow(p: RequestDetail) {
         return (
             <div className="space-y-4 border-t border-slate-100 px-5 py-4">
                 {!isOpd && st.length > 0 && <StageList stages={st} phases={p.phases} definition={p.definition} onDecideItems={toItems} />}
+                <Slot name="request.detail.step" context={{ stageKey: key }} />
                 {cards.length > 0 && (
                     <div className="space-y-3">
                         <p className="text-xs font-semibold text-slate-500">Formulir di langkah ini</p>
@@ -59,7 +61,7 @@ export default function RequestShow(p: RequestDetail) {
     const sections: { key: string; label: string; count?: number; body: React.ReactNode }[] = [
         { key: 'riwayat', label: 'Riwayat lengkap', body: <Timeline activities={p.activities} /> },
         { key: 'kartu', label: 'Semua formulir dengan OPD', count: otherCards.length, body: otherCards.length ? <div className="space-y-4">{otherCards.map((c) => <CardBlock key={c.id} card={c} />)}</div> : <EmptyState title="Belum ada formulir">Formulir dari tim akan muncul di sini.</EmptyState> },
-        ...(p.items.length ? [{ key: 'item', label: 'Item yang diminta', count: p.items.length, body: <ItemList items={p.items} stages={p.stages} /> }] : []),
+        ...(p.items.length ? [{ key: 'item', label: 'Pilihan katalog yang diminta', count: p.items.length, body: <ItemList items={p.items} stages={p.stages} /> }] : []),
         { key: 'peta', label: 'Peta alur lengkap', body: <FlowTab definition={p.definition} layout={p.layout} stages={p.stages} /> },
         ...(!isOpd ? [{ key: 'pimpinan', label: 'Pertanyaan pimpinan', count: p.inquiries.length, body: <InquiryList inquiries={p.inquiries} /> }] : []),
     ];
@@ -136,6 +138,7 @@ export default function RequestShow(p: RequestDetail) {
                 <aside className="space-y-5">
                     <SummaryCard r={r} />
                     {isOpd && <TeamProgress stages={p.stages} />}
+                    <Slot name="request.detail.aside" />
                 </aside>
             </div>
 

@@ -8,6 +8,7 @@ use App\Models\Opd;
 use App\Models\Team;
 use App\Models\TeamMembership;
 use App\Models\User;
+use App\Modules\ModuleRegistry;
 use Illuminate\Database\Seeder;
 
 /**
@@ -100,11 +101,11 @@ class DatabaseSeeder extends Seeder
     {
         $rows = [
             // Penyederhanaan 15 Des: fitur berikut dibekukan untuk Rilis 1 (kode tetap ada, nonaktif bawaan).
+            ['editor_paket_lama', 'Editor paket lama (Kartu & Item)', 'Menampilkan tab lama Formulir paket dan Item pilihan di editor Tugas tim. Nonaktif: pakai model tunggal Kebutuhan + Hasil kerja.', 'inactive', 'Penyusun alur'],
             ['gabungkan_kartu', 'Gabungkan kartu paket', 'Tombol di penyusun untuk menyusun satu kartu layanan dari beberapa kartu paket yang mirip.', 'inactive', 'Penyusun alur'],
             ['penerima_isian', 'Penerima per isian kartu layanan', 'Admin website memilih tim penerima tiap isian kartu layanan. Nonaktif: isian kartu layanan terbaca semua tim di alur.', 'inactive', 'Penyusun alur'],
             ['opsional_ikut_isian', 'Tahap opsional mengikuti isian OPD', 'Pilihan awal tahap opsional mengikuti jawaban ya/tidak OPD. Nonaktif: Tim Verifikasi memilih sendiri.', 'inactive', 'Penyusun alur'],
             ['pengingat_titik_tunggu', 'Pengingat titik tunggu', 'Pengingat ke OPD selama masa jeda dan pemberitahuan ke Tim Verifikasi setelah batas waktu (php artisan portal:pengingat).', 'inactive', 'Notifikasi'],
-            ['panduan_ai', 'Panduan AI di penyusun', 'Unduh panduan .md untuk menyusun alur dengan bantuan AI lalu mengimpor hasilnya ke draf.', 'inactive', 'Penyusun alur'],
             ['aksi_inventaris', 'Perbarui Inventaris SPBE otomatis', 'Status aplikasi di inventaris berubah saat fase selesai (mis. Pengembangan, Aktif). Aktifkan setelah data Inventaris tersambung.', 'inactive', 'Aksi otomatis'],
             ['persetujuan_kepala_opd', 'Persetujuan Kepala OPD', 'Pengajuan harus disetujui atasan OPD sebelum masuk ke Tim Verifikasi.', 'inactive', 'Akun'],
             ['satu_opd_satu_akun', 'Satu OPD satu akun', 'Membatasi satu operator aktif per OPD.', 'inactive', 'Akun'],
@@ -117,6 +118,7 @@ class DatabaseSeeder extends Seeder
             ['asisten_ai_admin', 'Asisten AI untuk admin', 'Membantu menyusun alur dari SOP, menyusun paket dan kartu, merangkum permohonan.', 'idea', 'Bank ide'],
             ['kartu_bersyarat', 'Kartu bersyarat', 'Pilihan OPD bisa memunculkan tahap tim lain.', 'idea', 'Bank ide'],
         ];
+        $rows = array_merge($rows, ModuleRegistry::switches());
         foreach ($rows as [$key, $label, $desc, $status, $group]) {
             FeatureSwitch::create(compact('key', 'label', 'status', 'group') + ['description' => $desc]);
         }

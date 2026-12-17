@@ -69,20 +69,20 @@ function TeamRow({ t, canManage, onEdit, onManagers, top }: { t: T; canManage: b
                         <dd className="inline">
                             {workers.length ? workers.map((m, i) => (
                                 <span key={m.id} className={cn(!m.active && 'text-slate-400 line-through')}>
-                                    {i > 0 && ', '}{m.name}{m.is_package_manager && <span className="text-brand-700"> (pengelola paket)</span>}
+                                    {i > 0 && ', '}{m.name}{m.is_package_manager && <span className="text-brand-700"> (pengelola tugas tim)</span>}
                                 </span>
-                            )) : hasChildren ? 'di sub-tim' : <span className="font-medium text-rose-600">belum ada anggota; tahap ke tim ini tidak bisa dikerjakan</span>}
+                            )) : hasChildren ? 'di sub-tim' : <span className="font-medium text-rose-600">belum ada anggota; langkah ke tim ini tidak bisa dikerjakan</span>}
                             {/* UA-9: semua anggota nonaktif sama artinya dengan tanpa anggota. */}
-                            {workers.length > 0 && !workers.some((m) => m.active) && <span className="ml-1 font-medium text-rose-600">— semua anggota nonaktif; tahap ke tim ini tidak bisa dikerjakan</span>}
+                            {workers.length > 0 && !workers.some((m) => m.active) && <span className="ml-1 font-medium text-rose-600">— semua anggota nonaktif; langkah ke tim ini tidak bisa dikerjakan</span>}
                         </dd>
                     </div>
-                    <div><dt className="inline text-slate-400">Paket: </dt><dd className="inline">{t.packages.length ? t.packages.map((p) => p.name).join(', ') : hasChildren ? 'dikelola sub-tim' : 'belum ada'}{t.packages.length > 0 && !managers.length && workers.length > 0 ? ' — dikelola semua anggota' : ''}</dd></div>
+                    <div><dt className="inline text-slate-400">Tugas tim: </dt><dd className="inline">{t.packages.length ? t.packages.map((p) => p.name).join(', ') : hasChildren ? 'dikelola sub-tim' : 'belum ada'}{t.packages.length > 0 && !managers.length && workers.length > 0 ? ' — dikelola semua anggota' : ''}</dd></div>
                     {(t.sk_number || t.sk_date) && <div><dt className="inline text-slate-400">Dasar: </dt><dd className="inline">SK {t.sk_number}{t.sk_date ? `, ${skDate(t.sk_date)}` : ''}</dd></div>}
                 </dl>
             </div>
             <div className="flex shrink-0 items-center gap-1">
                 {t.can_assign_managers && workers.length > 0 && t.packages.length > 0 && (
-                    <Button variant="ghost" size="sm" onClick={onManagers}><KeyRound /> Pengelola paket</Button>
+                    <Button variant="ghost" size="sm" onClick={onManagers}><KeyRound /> Pengelola tugas tim</Button>
                 )}
                 {canManage && <Button variant="ghost" size="icon" onClick={onEdit} aria-label="Ubah tim"><Pencil /></Button>}
             </div>
@@ -96,8 +96,8 @@ function ManagersDialog({ team, onClose }: { team: T; onClose: () => void }) {
     const form = useForm({ user_ids: workers.filter((m) => m.is_package_manager).map((m) => m.id) });
     const toggle = (id: number) => form.setData('user_ids', form.data.user_ids.includes(id) ? form.data.user_ids.filter((x) => x !== id) : [...form.data.user_ids, id]);
     return (
-        <Dialog open onOpenChange={onClose} title={`Pengelola paket ${team.name}`}
-            description="Bawaan: semua anggota setara mengelola paket unit ini. Bila Anda menunjuk pengelola, hanya mereka yang bisa mengubah kartu, item, dan template."
+        <Dialog open onOpenChange={onClose} title={`Pengelola tugas tim ${team.name}`}
+            description="Bawaan: semua anggota setara mengelola tugas tim unit ini. Bila Anda menunjuk pengelola, hanya mereka yang bisa mengubah kartu, item, dan template."
             footer={<><Button variant="ghost" onClick={onClose}>Batal</Button><Button onClick={() => form.put(`/tim/${team.id}/pengelola-paket`, { onSuccess: onClose, preserveScroll: true })} disabled={form.processing}>Simpan</Button></>}>
             <div className="space-y-2">
                 {workers.map((m) => <Checkbox key={m.id} checked={form.data.user_ids.includes(m.id)} onChange={() => toggle(m.id)} label={m.name} />)}

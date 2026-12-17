@@ -33,7 +33,7 @@ class SendWorkflowNotifications
             return; // fase ditutup oleh tim; Tim Verifikasi tidak perlu mengonsolidasi
         }
         [$title, $body] = match (true) {
-            $s->type === 'consolidation' => ['Siap dikonsolidasi', 'Semua tahap fase ini selesai. Susun dan kirim hasil resmi.'],
+            $s->type === 'consolidation' => ['Siap kirim hasil akhir', 'Semua langkah selesai. Susun dan kirim hasil akhir.'],
             $s->type === 'verification' => ['Berkas masuk', "Tahap \"{$s->name}\" siap dikerjakan."],
             (bool) $s->gap => ['Tugas di masa jeda', "Tahap \"{$s->name}\" bisa dikerjakan selama OPD menyiapkan fase berikutnya."],
             default => ['Tugas baru siap', "Tahap \"{$s->name}\" siap dikerjakan."],
@@ -75,7 +75,7 @@ class SendWorkflowNotifications
 
             return;
         }
-        $title = $e->card->kind === 'request' ? 'Kartu perlu diisi' : 'Informasi dari tim';
+        $title = $e->card->kind === 'request' ? 'Formulir perlu diisi' : 'Informasi dari tim';
         Notifier::opd($e->request, $title, "{$e->card->title} — {$e->stage->team->name}");
     }
 
@@ -88,7 +88,7 @@ class SendWorkflowNotifications
         [$title, $body] = match ($e->card->purpose) {
             'perbaikan' => ['Perbaikan berkas masuk', 'OPD sudah mengirim perbaikan berkas.'],
             'tanya_opd' => ['Klarifikasi OPD masuk', 'OPD menjawab klarifikasi. Selesaikan tinjauan ulang.'],
-            default => ['Kartu direspons OPD', $e->card->title],
+            default => ['Formulir direspons OPD', $e->card->title],
         };
         Notifier::team($stage->team_id, $e->request, $title, $body);
     }
@@ -112,12 +112,12 @@ class SendWorkflowNotifications
 
     public function handlePhaseCompleted(PhaseCompleted $e): void
     {
-        Notifier::opd($e->request, 'Hasil resmi tersedia', "{$e->result->title} bisa diunduh di halaman permohonan.", 'success');
+        Notifier::opd($e->request, 'Hasil akhir tersedia', "{$e->result->title} bisa diunduh di halaman permohonan.", 'success');
     }
 
     public function handleAwaitingOpd(PhaseAwaitingOpd $e): void
     {
-        Notifier::opd($e->request, 'Lanjutkan ke fase berikutnya', ($e->phase['opening_card']['title'] ?? 'Buka fase berikutnya').' saat Anda siap.');
+        Notifier::opd($e->request, 'Lanjutkan permohonan', ($e->phase['opening_card']['title'] ?? 'Lanjutkan permohonan').' saat Anda siap.');
     }
 
     /** Yang ditunjuk untuk bagian itu dan koordinator tim diberi tahu (pelaku tidak). */
