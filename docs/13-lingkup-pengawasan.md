@@ -16,8 +16,21 @@ Status: **rancangan disetujui, belum diterapkan.**
   (perilaku sekarang, tidak berubah).
 - **Bidang**: kolom baru `teams.bidang` (teks pendek, mis. `TIK`, `Persandian`, `Statistik`), diisi di halaman Tim.
   Sub-tim mewarisi bidang induknya.
-- Lingkup pengawasan disimpan di tabel `supervision_scopes` (`user_id`, `bidang` nullable, `team_id` nullable):
-  satu baris per bidang atau per tim. Lingkup efektif = semua tim di bidang terpilih + tim terpilih + seluruh sub-timnya.
+- Lingkup pengawasan disimpan di tabel `supervision_scopes` (`user_id`, `bidang` nullable, `team_id` nullable,
+  `all_teams` boolean): satu baris per bidang atau per tim, atau satu baris `all_teams = true`.
+  Lingkup efektif = semua tim di bidang terpilih + tim terpilih + seluruh sub-timnya; `all_teams` = semua tim,
+  termasuk tim yang dibuat kemudian.
+- Contoh kasus:
+
+  | Akun | Peran | Keanggotaan | Lingkup |
+  |---|---|---|---|
+  | Kepala Dinas | Pimpinan | — | semua (otomatis) |
+  | Kepala Bidang TIK | Pegawai | koordinator satu tim | bidang TIK |
+  | Kepala Bidang SPBE (bidang pengelola portal) | Pegawai | anggota/koordinator tim SPBE | **semua tim** |
+
+- **Mengawasi semua ≠ mengelola portal.** Lingkup "semua tim" hanya memberi hak melihat dan menegur. Mengatur layanan,
+  akun, dan tugas tim tetap hak admin website/superadmin. (Bila kelak pengawas juga harus mengelola portal,
+  bahas terpisah apakah admin website boleh punya keanggotaan tim.)
 - Hak akhir = gabungan:
   - **Melihat**: permohonan yang menyentuh tim kerja/koordinasi **atau** tim dalam lingkup pengawasan.
   - **Menegur/bertanya** (`canInquire`): hanya ke tim dalam lingkup pengawasan atau tim yang ia koordinasikan.
@@ -27,7 +40,8 @@ Status: **rancangan disetujui, belum diterapkan.**
 ## Perubahan kode
 
 1. Migrasi: `teams.bidang`, tabel `supervision_scopes`. Seeder: isi bidang tim contoh; akun contoh
-   `kabid.tik@spbe.test` (Pegawai, koordinator satu tim TIK, lingkup bidang TIK).
+   `kabid.tik@spbe.test` (Pegawai, koordinator satu tim TIK, lingkup bidang TIK) dan
+   `kabid.spbe@spbe.test` (Pegawai, anggota satu tim SPBE, lingkup semua tim).
 2. `User::supervisedTeamIds()` (dengan cache seperti `teamScopeIds`); Pimpinan → semua tim.
    `User::isSupervisor()` = Pimpinan atau punya baris lingkup.
 3. `ServiceRequest::scopeVisibleTo`: cabang Pegawai memakai `teamScopeIds() ∪ supervisedTeamIds()`.
@@ -35,7 +49,7 @@ Status: **rancangan disetujui, belum diterapkan.**
 4. `Access::canInquire(User, ServiceRequest|teamId)`: Pimpinan semua; pegawai hanya tim dalam
    lingkup/koordinasi. `InquiryController` memvalidasi tim tujuan.
 5. `Access::nav`: menu Tim dan Tugas tim tampil untuk pengawas.
-6. Formulir akun (`admin/pengguna`): isian **Lingkup pengawasan** (pilih bidang dan/atau tim), hanya untuk Pegawai.
+6. Formulir akun (`admin/pengguna`): isian **Lingkup pengawasan** (Tidak ada / Semua tim / pilih bidang dan/atau tim), hanya untuk Pegawai.
    Superadmin dan admin website yang mengatur; tercatat di audit.
 7. Halaman Tim: isian **Bidang** dan filter per bidang.
 
@@ -61,6 +75,7 @@ Status: **rancangan disetujui, belum diterapkan.**
   bisa menegur tim TIK; ditolak menegur tim di luar lingkup; tidak bisa menyelesaikan langkah tim yang hanya diawasi;
   tetap bisa mengerjakan langkah timnya sendiri.
 - Sub-tim baru di bidang TIK otomatis masuk lingkup.
+- Kabid SPBE (lingkup semua tim): melihat dan bisa menegur semua tim, termasuk tim baru; tetap tidak bisa mengelola layanan/akun dan tidak bisa mengerjakan langkah tim lain.
 - Perubahan lingkup tercatat di jejak audit.
 
 ## Pesan pembuka sesi
@@ -69,5 +84,5 @@ Status: **rancangan disetujui, belum diterapkan.**
 Lanjutkan proyek Portal Layanan SPBE (zip terlampir). Balas dalam bahasa Indonesia.
 Baca AGENTS.md dan docs/13-lingkup-pengawasan.md, lalu terapkan seluruhnya beserta uji PHPUnit-nya.
 Jalankan npm run types, npm run build, PHPUnit; uji peramban cukup tests/browser/smoke_p8.py
-(tambahkan akun kabid.tik ke daftar USERS). Akhiri dengan commit, zip, dan daftar uji manual singkat.
+(tambahkan akun kabid.tik dan kabid.spbe ke daftar USERS). Akhiri dengan commit, zip, dan daftar uji manual singkat.
 ```
