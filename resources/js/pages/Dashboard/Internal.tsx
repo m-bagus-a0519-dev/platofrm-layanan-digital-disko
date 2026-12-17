@@ -7,7 +7,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/misc';
 import { Slot } from '@/components/Slot';
 import AppLayout from '@/layouts/AppLayout';
-import { cn, tc, timeAgo } from '@/lib/utils';
+import { cn, tc, timeAgo, firstName } from '@/lib/utils';
 import type { RequestSummary, SharedProps } from '@/types';
 
 /** Beranda peran internal: antrean kerja, beban tim, permohonan tertunda, pertanyaan pimpinan. */
@@ -48,7 +48,7 @@ export default function InternalDashboard({ stats, queue, upcoming, waitingOpd =
             {/* Keputusan UI/UX 16 Des (docs/07): yang perlu dikerjakan dulu, lalu yang ditunggu, lalu informasi. */}
             <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <p className="text-sm text-slate-500">{greet()}, {user.name.split(' ')[0]}</p>
+                    <p className="text-sm text-slate-500">{greet()}, {firstName(user.name)}</p>
                     <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                         {todo === 0 ? 'Tidak ada yang perlu Anda kerjakan sekarang' : `${todo} hal perlu Anda kerjakan`}
                     </h1>

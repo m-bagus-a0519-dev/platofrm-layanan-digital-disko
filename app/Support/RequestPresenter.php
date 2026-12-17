@@ -99,6 +99,8 @@ class RequestPresenter
             ])->values(),
             'stages' => $stages,
             'definition' => $r->version->definition,
+            // Nama tim untuk langkah yang belum dibuat (fase berikutnya), agar diagram tidak menampilkan kode tim.
+            'teamNames' => \App\Models\Team::query()->pluck('name', 'code'),
             'layout' => $r->version->layout,
             'items' => $r->items->map(fn ($i) => [
                 'id' => $i->id, 'stage_key' => $i->stage_key, 'name' => $i->packageItem->name, 'package' => $i->packageItem->package->name,

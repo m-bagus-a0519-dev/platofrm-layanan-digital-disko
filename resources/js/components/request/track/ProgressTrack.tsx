@@ -15,9 +15,9 @@ import { COL_W, LABEL_W, TOP, cx, sizeOf } from './geometry';
 const legend = [['bg-emerald-500', 'Selesai'], ['bg-brand-700', 'Dikerjakan'], ['bg-violet-500', 'Siap'], ['bg-amber-400', 'Menunggu OPD'], ['bg-rose-500', 'Ditinjau ulang'], ['bg-white ring-1 ring-slate-300', 'Belum mulai']];
 
 /** `extra(key)`: isi tambahan di bawah rincian titik terpilih (keputusan UI/UX 16 Des: klik langkah → rincian lengkap di bawah diagram). */
-export function ProgressTrack({ definition, stages, closed, extra }: { definition: Definition; stages: StageData[]; closed: boolean; extra?: (stageKey: string) => ReactNode }) {
+export function ProgressTrack({ definition, stages, closed, extra, teamNames }: { definition: Definition; stages: StageData[]; closed: boolean; teamNames?: Record<string, string>; extra?: (stageKey: string) => ReactNode }) {
     const detailRef = useRef<HTMLDivElement>(null);
-    const model = useMemo(() => buildTrack(definition, stages), [definition, stages]);
+    const model = useMemo(() => buildTrack(definition, stages, teamNames), [definition, stages, teamNames]);
     const [picked, setPicked] = useState<string | null>(null);
     const fallback = defaultKey(model, closed);
     const sel = model.nodes.find((n) => n.key === (picked ?? fallback)) ?? model.nodes[0];

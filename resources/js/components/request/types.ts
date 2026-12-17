@@ -79,6 +79,6 @@ export interface InquiryData {
 
 export interface RequestDetail {
     request: RequestSummary & { user: string; current_phase: string; completed_at?: string | null; can_cancel: boolean; can_close_wait?: boolean; can_inquire: boolean; verification_mode: string };
-    phases: PhaseData[]; stages: StageData[]; definition: Definition; layout?: Layout | null; items: ItemData[]; cards: CardData[];
+    phases: PhaseData[]; stages: StageData[]; definition: Definition; teamNames?: Record<string, string>; layout?: Layout | null; items: ItemData[]; cards: CardData[];
     results: ResultData[]; activities: ActivityData[]; inquiries: InquiryData[]; inquiry_teams: { id: number; name: string }[];
 }

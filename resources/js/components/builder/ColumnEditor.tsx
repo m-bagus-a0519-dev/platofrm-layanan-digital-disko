@@ -147,12 +147,12 @@ function FixedCard({ kind, auto, skip, label, team }: { kind: 'ver' | 'kons'; au
     const muted = (kind === 'ver' && skip) || (kind === 'kons' && team);
     const sub = kind === 'ver'
         ? (auto ? 'Diloloskan otomatis (darurat)' : skip ? 'Dilewati: tidak ada isian diperiksa' : 'Tim Verifikasi memeriksa isian bertanda')
-        : `${label || 'Hasil resmi'}${team ? ', dikirim tim' : ''}`;
+        : `${label || 'Hasil akhir'}${team ? ', dikirim tim' : ''}`;
     return (
         <div className={cn('flex items-start gap-2 rounded-lg px-3 py-2.5 ring-1', muted ? 'bg-slate-50 ring-slate-200' : 'bg-violet-50 ring-violet-200')}>
             <Icon className={cn('mt-0.5 size-4 shrink-0', muted ? 'text-slate-400' : 'text-violet-600')} />
             <div className="min-w-0">
-                <p className={cn('text-[13px] font-semibold', muted ? 'text-slate-600' : 'text-violet-900')}>{kind === 'ver' ? 'Verifikasi berkas' : team ? 'Penutupan oleh tim' : 'Hasil resmi'}</p>
+                <p className={cn('text-[13px] font-semibold', muted ? 'text-slate-600' : 'text-violet-900')}>{kind === 'ver' ? 'Verifikasi berkas' : team ? 'Penutupan oleh tim' : 'Hasil akhir'}</p>
                 <p className={cn('text-[11px] leading-snug', muted ? 'text-slate-500' : 'text-violet-700')}>{sub}</p>
             </div>
         </div>

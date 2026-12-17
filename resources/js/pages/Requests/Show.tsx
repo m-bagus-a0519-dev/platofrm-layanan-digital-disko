@@ -42,7 +42,8 @@ export default function RequestShow(p: RequestDetail) {
 
     // Rincian per langkah di bawah diagram: tim melihat tahapnya (bahan, tindakan, hasil); OPD melihat formulir langkah itu.
     const extra = (key: string) => {
-        const st = p.stages.filter((s) => s.key === key);
+        // Tahap milik pengguna sudah tampil di kotak tindakan di atas; jangan diulang di rincian langkah.
+        const st = p.stages.filter((s) => s.key === key && !myStages.some((m) => m.id === s.id));
         const cards = p.cards.filter((c) => c.stage?.key === key && !(isOpd && c.can_respond));
         if (!st.length && !cards.length) return null;
         return (
@@ -121,7 +122,7 @@ export default function RequestShow(p: RequestDetail) {
             )}
             {p.results.length > 0 && <div className="mb-4"><ResultList results={p.results} /></div>}
 
-            <ProgressTrack definition={p.definition} stages={p.stages} closed={['selesai', 'ditolak', 'dibatalkan'].includes(r.status)} extra={extra} />
+            <ProgressTrack definition={p.definition} stages={p.stages} closed={['selesai', 'ditolak', 'dibatalkan'].includes(r.status)} extra={extra} teamNames={p.teamNames} />
 
             <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
                 <div className="min-w-0 space-y-2">

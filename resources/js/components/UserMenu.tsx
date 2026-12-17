@@ -17,7 +17,7 @@ export function UserMenu({ dark, compact }: { dark?: boolean; compact?: boolean 
             <M.Trigger className={cn('flex items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition-colors', dark ? 'hover:bg-white/10' : 'hover:bg-slate-100')}>
                 <Avatar name={user.name} className={dark ? 'bg-gold-400 text-brand-950' : undefined} />
                 {!compact && (
-                    <span className="min-w-0 flex-1">
+                    <span className="hidden min-w-0 flex-1 sm:block">
                         <span className={cn('block truncate text-sm font-semibold', dark ? 'text-white' : 'text-slate-900')}>{user.name}</span>
                         <span className={cn('block truncate text-xs', dark ? 'text-brand-200' : 'text-slate-500')}>{user.role_label}</span>
                     </span>

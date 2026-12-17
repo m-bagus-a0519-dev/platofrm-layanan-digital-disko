@@ -16,8 +16,8 @@ export default function PortalLayout({ title, active, children, hero }: { title:
             <Flash />
             <div className="min-h-screen">
                 <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/90 backdrop-blur">
-                    <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-                        <Link href="/beranda">
+                    <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+                        <Link href="/beranda" className="min-w-0 shrink">
                             <Logo />
                         </Link>
                         <nav className="hidden flex-1 items-center gap-1 md:flex">

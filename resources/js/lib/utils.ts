@@ -88,3 +88,9 @@ export const componentLabel: Record<string, string> = {
     date: 'Tanggal', number: 'Angka', url: 'Tautan (URL)', toggle: 'Ya / tidak', table: 'Tabel isian', heading: 'Judul bagian', info: 'Teks info',
 };
 export const openedByLabel: Record<string, string> = { submission: 'Dibuka oleh pengajuan', opd: 'Dibuka OPD', auto: 'Otomatis bila lulus' };
+
+/** Nama sapaan: kata pertama yang bukan gelar ("dr. Arif Gunawan" → "Arif", "Ir. H. Budi" → "Budi"). */
+export function firstName(name: string): string {
+    const words = name.trim().split(/\s+/);
+    return words.find((w) => !/\.$/.test(w) && !/^(dr|drg|ir|hj?|prof|drs)$/i.test(w)) ?? words[0] ?? '';
+}

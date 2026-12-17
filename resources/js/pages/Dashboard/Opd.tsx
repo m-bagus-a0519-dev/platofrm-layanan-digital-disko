@@ -8,7 +8,7 @@ import { buttonClass } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/misc';
 import PortalLayout from '@/layouts/PortalLayout';
-import { timeAgo } from '@/lib/utils';
+import { timeAgo, firstName } from '@/lib/utils';
 import type { RequestSummary, SharedProps } from '@/types';
 
 /**
@@ -46,7 +46,7 @@ export default function OpdDashboard({ stats, needAction, recent, services, anno
             <Tapis className="absolute inset-0 text-gold-300" opacity={0.08} />
             <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div>
-                    <p className="text-sm font-medium text-gold-300">{greeting()}, {user.name.split(' ')[0]} · {user.opd?.short || user.opd?.name}</p>
+                    <p className="text-sm font-medium text-gold-300">{greeting()}, {firstName(user.name)} · {user.opd?.short || user.opd?.name}</p>
                     <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Layanan SPBE apa yang Anda butuhkan?</h1>
                     <form onSubmit={search} role="search" className="mt-5 flex items-center gap-2 rounded-xl bg-white p-1.5 pl-4">
                         <Search className="size-[18px] shrink-0 text-slate-400" aria-hidden />

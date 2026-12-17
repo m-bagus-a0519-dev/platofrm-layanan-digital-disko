@@ -64,7 +64,7 @@ export function buildGraph(def: Definition, opts: {
 
         // Konsolidasi menunggu semua tahap; garis otomatis dari tahap yang tidak ditunggu tahap lain.
         nodes.push({ id: konsKey(pk), type: 'stage', parentId: groupId, extent: 'parent', position: pos(konsKey(pk), konsLevel, 0), deletable: false,
-            data: { kind: 'kons', label: phase.closing === 'team' ? 'Selesai (ditutup tim)' : 'Hasil resmi', sub: phase.result_label || 'Hasil resmi', phase: pk, status: status(konsKey(pk)), stageKey: konsKey(pk) } });
+            data: { kind: 'kons', label: phase.closing === 'team' ? 'Selesai (ditutup tim)' : 'Hasil akhir', sub: phase.result_label || 'Hasil akhir', phase: pk, status: status(konsKey(pk)), stageKey: konsKey(pk) } });
         const waitedOn = new Set(phase.stages.flatMap((s) => afterOf(s).map((a) => (a === 'ver' ? verKey(pk) : a))));
         const sinks = [verKey(pk), ...phase.stages.map((s) => s.key)].filter((k) => !waitedOn.has(k));
         sinks.forEach((k) => edges.push(edge(k, konsKey(pk), { auto: true })));

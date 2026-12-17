@@ -33,7 +33,7 @@ export default function Login({ demoAccounts }: { demoAccounts: Demo[] }) {
                                 Perangkat Daerah mengajukan, Tim Verifikasi memeriksa berkas, tim teknis bekerja berurutan atau bersamaan, dan semua pihak melihat kemajuan yang sama.
                             </p>
                             <div className="mt-10 flex items-center gap-2 text-xs text-brand-300">
-                                {['Pengajuan', 'Verifikasi', 'Tim teknis', 'Konsolidasi', 'Hasil resmi'].map((s, i, a) => (
+                                {['Pengajuan', 'Verifikasi', 'Tim teknis', 'Hasil akhir'].map((s, i, a) => (
                                     <span key={s} className="flex items-center gap-2">
                                         <span className={i === 0 || i === a.length - 1 ? 'whitespace-nowrap rounded-full bg-gold-400 px-2.5 py-1 font-semibold text-brand-950' : 'whitespace-nowrap rounded-full bg-white/10 px-2.5 py-1 font-medium text-white'}>{s}</span>
                                         {i < a.length - 1 && <span className="h-px w-3 bg-brand-400" />}

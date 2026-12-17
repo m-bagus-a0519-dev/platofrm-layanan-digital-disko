@@ -1,0 +1,64 @@
+"""Uji asap prototype 8: semua peran membuka halaman utama di desktop dan ponsel.
+Catat status HTTP, galat konsol/JS, dan halaman yang melebar melebihi layar. Hasil: storage/app/browser-shots/smoke_p8.json"""
+import asyncio, json, sys
+from common import *
+
+USERS = ['opd.dinkes@spbe.test', 'opd.bkd@spbe.test', 'verifikasi@spbe.test', 'uji.beban@spbe.test',
+         'koordinator.infra@spbe.test', 'adminweb@spbe.test', 'pimpinan@spbe.test', 'superadmin@spbe.test']
+COMMON = ['/beranda', '/permohonan', '/notifikasi', '/pemberitahuan', '/layanan']
+EXTRA = {
+    'adminweb@spbe.test': ['/penyusun', '/paket', '/tim'],
+    'superadmin@spbe.test': ['/admin/pengguna', '/admin/sakelar', '/admin/audit', '/admin/identitas', '/tim', '/paket', '/penyusun'],
+    'koordinator.infra@spbe.test': ['/paket', '/tim'],
+    'pimpinan@spbe.test': ['/tim'],
+}
+REQ = [r[0] for r in q('select id from service_requests order by id')]
+VERS = q("select service_id, id from service_versions where status='draft' limit 1") or q("select service_id, id from service_versions limit 1")
+PKG = q('select id from packages order by id limit 1')
+
+async def visit(pg, url, errs, viewport):
+    errs.clear()
+    resp = await pg.goto(BASE + url)
+    await pg.wait_for_load_state('networkidle')
+    over = await pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')
+    return {'url': url, 'vp': viewport, 'status': resp.status if resp else None, 'errors': list(errs)[:3], 'overflow_px': over}
+
+async def main():
+    out = []
+    async with async_playwright() as p:
+        b = await launch(p)
+        for i, u in enumerate(USERS):
+            ctx, pg, errs = await login(b, u)
+            urls = COMMON + EXTRA.get(u, []) + [f'/permohonan/{r}' for r in REQ]
+            if u in ('adminweb@spbe.test', 'superadmin@spbe.test') and VERS:
+                urls.append(f'/penyusun/{VERS[0][0]}/versi/{VERS[0][1]}')
+            if u in ('adminweb@spbe.test',) and PKG:
+                urls.append(f'/paket/{PKG[0][0]}')
+            for vp, size in (('desktop', (1440, 900)), ('ponsel', (390, 844))):
+                await pg.set_viewport_size({'width': size[0], 'height': size[1]})
+                for url in urls:
+                    try:
+                        r = await visit(pg, url, errs, vp)
+                    except Exception as e:
+                        r = {'url': url, 'vp': vp, 'status': 'EXC', 'errors': [str(e)[:200]], 'overflow_px': 0}
+                    r['user'] = u
+                    out.append(r)
+                    # Detail permohonan: klik setiap langkah di diagram (desktop) dan pastikan tanpa galat.
+                    if vp == 'desktop' and url.startswith('/permohonan/') and r['status'] == 200:
+                        errs.clear()
+                        nodes = pg.locator('[data-track-node], button[aria-pressed]')
+                        n = await nodes.count()
+                        for k in range(min(n, 8)):
+                            try: await nodes.nth(k).click(timeout=3000)
+                            except Exception: pass
+                        if errs: out.append({'url': url + ' (klik langkah)', 'vp': vp, 'status': 'klik', 'errors': list(errs)[:3], 'overflow_px': 0, 'user': u})
+                    if r['status'] == 200 and (r['errors'] or r['overflow_px'] > 2):
+                        await pg.screenshot(path=str(SHOTS / f"p8_{u.split('@')[0]}_{vp}_{url.strip('/').replace('/', '_') or 'root'}.png"))
+            await ctx.close()
+        await b.close()
+    (SHOTS / 'smoke_p8.json').write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    bad = [r for r in out if r['status'] not in (200, 403) or r['errors'] or r['overflow_px'] > 2]
+    print(f'{len(out)} kunjungan, {len(bad)} bermasalah')
+    for r in bad: print(r['user'].split('@')[0], r['vp'], r['url'], r['status'], r['overflow_px'], r['errors'][:1])
+
+asyncio.run(main())
