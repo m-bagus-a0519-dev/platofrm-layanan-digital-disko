@@ -79,18 +79,18 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
                 )}
             </div>
 
-            {/* 4 kartu angka KPI: di HP geser horizontal dengan Tertahan di posisi pertama (docs/14 §1) */}
-            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0">
-                <KpiCard className="order-2 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0" label="Permohonan berjalan" value={data.kpis.running} sub="Aktif dalam lingkup" tone="blue" />
+            {/* 4 kartu angka KPI: grid 2x2 compact di HP (tampil semua tanpa slider samping, Tertahan pertama), 4 kolom di desktop */}
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4">
+                <KpiCard className="order-2 lg:order-none" label="Permohonan berjalan" value={data.kpis.running} sub="Aktif dalam lingkup" tone="blue" />
                 <KpiCard
-                    className="order-3 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0"
+                    className="order-3 lg:order-none"
                     label="Selesai 30 hari"
                     value={data.kpis.done_30d}
-                    sub={data.kpis.avg_work_days !== null ? `Rata-rata ${data.kpis.avg_work_days} hari kerja` : 'Belum ada data 30 hari'}
+                    sub={data.kpis.avg_work_days !== null ? `Rata-rata ${data.kpis.avg_work_days} hr` : 'Belum ada data'}
                     tone="green"
                 />
-                <KpiCard className="order-1 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0" label="Tertahan" value={data.kpis.stalled} sub={`Lewat ${stalledDays} hari tanpa progres`} tone="red" />
-                <KpiCard className="order-4 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0" label="Menunggu OPD" value={data.kpis.waiting_opd} sub="Tidak dihitung keterlambatan" tone="amber" />
+                <KpiCard className="order-1 lg:order-none" label="Tertahan" value={data.kpis.stalled} sub={`Lewat ${stalledDays} hari`} tone="red" />
+                <KpiCard className="order-4 lg:order-none" label="Menunggu OPD" value={data.kpis.waiting_opd} sub="Bukan keterlambatan" tone="amber" />
             </div>
 
             <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -266,15 +266,15 @@ function KpiCard({ label, value, sub, tone, className }: { label: string; value:
     }[tone];
     const IconComp = styles.icon;
     return (
-        <div className={cn('rounded-2xl border border-line bg-white p-4 sm:p-5', className)}>
-            <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-muted">{label}</span>
-                <span className={cn('flex size-7 items-center justify-center rounded-lg', styles.badge)}>
-                    <IconComp className="size-4" />
+        <div className={cn('rounded-2xl border border-line bg-white p-3 sm:p-5', className)}>
+            <div className="flex items-center justify-between gap-1.5">
+                <span className="truncate text-[11px] font-semibold text-muted sm:text-xs">{label}</span>
+                <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-lg sm:size-7', styles.badge)}>
+                    <IconComp className="size-3.5 sm:size-4" />
                 </span>
             </div>
-            <p className={cn('mt-2 text-2xl font-extrabold tabular-nums sm:text-3xl', tone === 'red' && value > 0 ? 'text-[#8A1F1F]' : 'text-ink')}>{value}</p>
-            <p className="mt-1 text-xs text-muted">{sub}</p>
+            <p className={cn('mt-1.5 text-xl font-extrabold tabular-nums sm:mt-2 sm:text-3xl', tone === 'red' && value > 0 ? 'text-[#8A1F1F]' : 'text-ink')}>{value}</p>
+            <p className="mt-0.5 truncate text-[11px] text-muted sm:mt-1 sm:text-xs">{sub}</p>
         </div>
     );
 }
