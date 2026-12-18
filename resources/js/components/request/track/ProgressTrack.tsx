@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildTrack, ACTIVE_STATUSES, type TrackModel } from '@/lib/track';
 import type { Definition } from '@/types';
 import type { StageData } from '../types';
+import { MobileTrack } from './MobileTrack';
 import { TrackDetail } from './TrackDetail';
 import { TrackEdges } from './TrackEdges';
 import { TrackNodeDot } from './TrackNodeDot';
@@ -33,12 +34,23 @@ export function ProgressTrack({ definition, stages, closed, extra, teamNames }: 
                     <h3 className="text-sm font-semibold text-slate-900">Perjalanan permohonan</h3>
                     <p className="text-xs text-slate-500">{current && !closed ? `Sekarang: ${current.label}${current.team ? ` di ${current.team}` : ''}` : closed ? 'Permohonan sudah ditutup' : 'Belum ada tahap yang berjalan'}</p>
                 </div>
-                <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                <ul className="hidden flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 md:flex">
                     {legend.map(([c, l]) => <li key={l} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-full ${c}`} />{l}</li>)}
                 </ul>
             </header>
 
-            <div className="overflow-x-auto scrollbar-thin">
+            {/* HP (≤768px): linimasa vertikal yang besar dan mudah dibaca */}
+            <MobileTrack
+                model={model}
+                selectedKey={sel?.key}
+                onSelect={(key) => {
+                    setPicked(key);
+                    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+                }}
+            />
+
+            {/* Desktop (≥768px): diagram alur horizontal lengkap */}
+            <div className="hidden overflow-x-auto scrollbar-thin md:block">
                 <div className="relative mx-auto" style={{ width: size.w, height: size.h, minWidth: '100%' }}>
                     {model.phases.map((ph, i) => (
                         <div key={ph.key} className="absolute top-0 border-t-2 border-brand-200 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-brand-700"
