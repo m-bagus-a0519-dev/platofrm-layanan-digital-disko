@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { AlertTriangle, Ban, Eye, FileArchive, MessageSquareWarning } from 'lucide-react';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
+import { NotificationPromptCard } from '@/components/pwa/NotificationGate';
 import { Slot } from '@/components/Slot';
 import { CardBlock } from '@/components/request/CardBlock';
 import { FlowTab } from '@/components/request/FlowTab';
@@ -95,6 +96,15 @@ export default function RequestShow(p: RequestDetail) {
                     )}
                 </div>
             </div>
+
+            {/* Titik pengecekan notifikasi (docs/14 §3): pita kecil di permohonan berjalan atau layar sukses pengajuan */}
+            {!['selesai', 'ditolak', 'dibatalkan', 'tidak_dilanjutkan'].includes(r.status) && (
+                <NotificationPromptCard
+                    compact
+                    title="Aktifkan notifikasi untuk permohonan ini"
+                    description="Agar Anda tahu segera saat tim meminta data atau hasil akhir terbit."
+                />
+            )}
 
             {/* Keputusan UI/UX 16 Des (docs/07): tindakan dulu, lalu progres (diagram yang bisa diklik), lalu informasi terlipat. */}
             {!isOpd && openInquiries.length > 0 && (

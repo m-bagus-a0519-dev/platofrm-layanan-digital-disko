@@ -3,12 +3,14 @@ import type { ReactNode } from 'react';
 import { Logo, PageTitle } from '@/components/Brand';
 import { Icon } from '@/components/icons';
 import { NotificationBell } from '@/components/Notifications';
+import { PwaStatusBars } from '@/components/pwa/PwaStatusBars';
 import { Slot } from '@/components/Slot';
 import { Tapis } from '@/components/Tapis';
 import { UserMenu } from '@/components/UserMenu';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 import { Flash } from './Flash';
+import { MobileBottomNav } from './MobileBottomNav';
 
 /**
  * Bilah atas navy bertapis untuk anggota tim, koordinator, dan pengawas/pimpinan (docs/16 §2):
@@ -23,7 +25,8 @@ export function TopNav({ title, active, children, wide }: { title: string; activ
             <PageTitle title={title} />
             <Flash />
             <div className="min-h-screen bg-canvas">
-                <header className="sticky top-0 z-30 overflow-hidden bg-brand-900 text-white">
+                <PwaStatusBars authenticated />
+                <header className="sticky top-0 z-30 overflow-hidden bg-brand-900 text-white pt-safe">
                     <Tapis className="pointer-events-none absolute inset-0 text-gold-400" opacity={0.13} />
                     <div className={cn('relative mx-auto flex h-16 items-center gap-3 px-4 sm:gap-5 sm:px-6', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>
                         <Link href="/beranda" className="min-w-0 shrink">
@@ -72,7 +75,8 @@ export function TopNav({ title, active, children, wide }: { title: string; activ
                         })}
                     </nav>
                 </header>
-                <main className={cn('mx-auto px-4 py-6 sm:px-6 lg:py-8', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>{children}</main>
+                <main className={cn('mx-auto px-4 py-6 pb-24 sm:px-6 md:pb-8 lg:py-8', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>{children}</main>
+                <MobileBottomNav active={active} />
             </div>
             <Slot name="floating.assistant" />
         </>

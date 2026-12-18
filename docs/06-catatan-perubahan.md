@@ -2,6 +2,18 @@
 
 Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
 
+## 2026-12-18 — PWA sesi P1 & P2: ajakan pasang intens, izin notifikasi, tata letak HP, perkiraan & batas tertahan (`docs/14`)
+
+**Di mana:** seluruh halaman di HP (≤768px), manifest (`/manifest.webmanifest`), Service Worker (`/sw.js`), beranda semua peran, dan detail permohonan.
+
+- **Manifest, ikon dari logo, iOS, & SW (P1):** manifest tanpa `orientation`, `id: '/'`, `start_url: '/beranda?sumber=pwa'`, `shortcuts` (*Ajukan layanan* & *Antrean saya*), ikon 180/192/512/maskable-512 otomatis dibuat ulang dari logo Identitas portal (`/branding/icon/{variant}`), meta `viewport-fit=cover` + `apple-touch-icon` 180px + `apple-touch-startup-image`, SW `portal-spbe-static-v2` (pembaruan lewat tombol *Muat ulang*, pembersihan cache `CLEAR_CACHES` saat logout), pita luring, dan CSS safe-area + input ≥16px di HP.
+- **Ajakan pasang intens (`lib/install.ts`, `InstallFlow.tsx`):** lembar bawah *"Pasang Layanan SPBE"* setiap kunjungan di HP, pita pasang tetap di atas setiap halaman setelah login (khusus HP non-standalone), dan 4 perilaku satu tombol `install()` (kotak instal Chrome/Edge, panduan 3 langkah iPhone/iPad, peringatan browser dalam aplikasi WhatsApp/IG/FB/Telegram/Line + salin tautan, panduan manual menu ⋮).
+- **Izin notifikasi dua tahap (`notifications-permission.ts`, `NotificationGate.tsx`):** kartu *"Aktifkan notifikasi"* di beranda dan detail permohonan berjalan; membedakan `default` (termasuk deteksi kotak senyap Chrome < 300ms) vs `denied` (pita peringatan tetap di atas setiap halaman + panduan membuka blokir per peramban + tombol *"Saya sudah mengizinkan"*).
+- **Tata letak HP (P2, satu komponen responsif):** navigasi bawah per peran (`MobileBottomNav.tsx`), lembar bawah (`BottomSheet.tsx`), lembar Tegur/Tanya tim dengan kalimat siap pakai & tim tujuan otomatis (`InquiryDialog`), perjalanan permohonan vertikal & ubin kategori 2×2 di halaman depan HP, KPI geser horizontal dengan *Tertahan* pertama untuk pengawas, serta pesan *"lebih nyaman dibuka di komputer"* di halaman penyusun/admin pada layar HP.
+- **Perkiraan giliran & batas tertahan (`StageStats.php`):** rata-rata durasi 90 hari per `(service_id, stage_key)` tanpa waktu menunggu OPD (minimal 5 sampel, cache harian `portal:statistik-langkah` pukul 02.00) untuk bagian *"Segera giliran Anda"*, serta batas `stall_days` per langkah/layanan (bawaan 3 hari, tahap menunggu OPD tidak dihitung terlambat).
+
+**Berkas:** `app/Support/StageStats.php`, `resources/js/lib/{install,pwa,notifications-permission}.ts`, `resources/js/components/pwa/{InstallFlow,NotificationGate,PwaStatusBars}.tsx`, `resources/js/components/ui/bottom-sheet.tsx`, `resources/js/layouts/MobileBottomNav.tsx`, `tests/Feature/PwaP1P2Test.php`, `tests/browser/pwa_hp.py`.
+
 ## 2026-12-18 — Redesain desktop (`docs/16`, bagian 1–9)
 
 **Di mana:** halaman depan publik (`/`), dialog masuk (`/login`), navigasi semua peran, beranda anggota/koordinator/pengawas (`/beranda`), dan modul AI (`modul_ai`).

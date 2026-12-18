@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CoordinatorBoard, type CoordinatorBoardData } from '@/components/dashboard/CoordinatorBoard';
 import { MemberHome, type MemberData } from '@/components/dashboard/MemberHome';
 import { SupervisorHome, type SupervisorData } from '@/components/dashboard/SupervisorHome';
+import { NotificationPromptCard } from '@/components/pwa/NotificationGate';
 import { RequestRow } from '@/components/RequestRow';
 import { Slot } from '@/components/Slot';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -102,6 +103,9 @@ export default function InternalDashboard({ stats, teamLoad, stalled, recent, in
                     </div>
                 </div>
             )}
+
+            {/* Kartu izin notifikasi setiap kunjungan sampai diizinkan (docs/14 §3) */}
+            <NotificationPromptCard />
 
             {/* 1. Beranda anggota tim */}
             {showWork && member && <MemberHome data={member} />}

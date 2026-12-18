@@ -1,0 +1,186 @@
+import { Bell, BellOff, RefreshCw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { InstallGuideSheet } from '@/components/pwa/InstallFlow';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { Button } from '@/components/ui/button';
+import { dismissForSession, install, isDismissedForSession, isIos, isStandalone, type InstallOutcome } from '@/lib/install';
+import { browserUnblockGuide, getNotificationStatus, requestNotificationPermission, type NotifStatus } from '@/lib/notifications-permission';
+
+/**
+ * Manajemen izin notifikasi 2 tahap di antarmuka (docs/14 §3, sesi P1 tanpa pengiriman push):
+ * - Status `denied`: pita peringatan tetap di atas setiap halaman + panduan membuka blokir + tombol cek ulang.
+ * - Status `default`: kartu "Aktifkan notifikasi" di beranda dan titik pengecekan; mendeteksi kotak senyap Chrome (<300ms).
+ * - iOS non-standalone: mengarahkan pasang dulu ke layar utama.
+ */
+
+export function NotificationBlockedBanner() {
+    const [status, setStatus] = useState<NotifStatus>(() => getNotificationStatus());
+    const [dismissed, setDismissed] = useState(() => isDismissedForSession('notifBlockedDismissed'));
+    const [guideOpen, setGuideOpen] = useState(false);
+
+    useEffect(() => {
+        const refresh = () => setStatus(getNotificationStatus());
+        window.addEventListener('focus', refresh);
+        return () => window.removeEventListener('focus', refresh);
+    }, []);
+
+    if (status !== 'denied' || dismissed) return null;
+
+    const guide = browserUnblockGuide();
+
+    return (
+        <>
+            <div
+                role="alert"
+                data-notif-blocked-banner
+                className="flex flex-wrap items-center gap-2.5 border-b border-rose-200 bg-[#FDECEC] px-4 py-2.5 text-xs text-[#8A1F1F]"
+            >
+                <BellOff className="size-4 shrink-0" />
+                <p className="min-w-0 flex-1 leading-snug">
+                    <b>Notifikasi diblokir.</b> Anda tidak akan tahu saat tim meminta data atau hasil akhir terbit.
+                </p>
+                <button
+                    type="button"
+                    onClick={() => setGuideOpen(true)}
+                    className="shrink-0 rounded-lg bg-[#8A1F1F] px-2.5 py-1.5 text-[11px] font-bold text-white"
+                >
+                    Cara mengaktifkan
+                </button>
+                <button
+                    type="button"
+                    aria-label="Sembunyikan peringatan notifikasi untuk sesi ini"
+                    onClick={() => {
+                        dismissForSession('notifBlockedDismissed');
+                        setDismissed(true);
+                    }}
+                    className="rounded-lg p-1 text-[#8A1F1F]/70 hover:bg-black/5"
+                >
+                    <X className="size-3.5" />
+                </button>
+            </div>
+
+            <BottomSheet
+                open={guideOpen}
+                onOpenChange={setGuideOpen}
+                title={guide.title}
+                description="Setelah izin diubah di pengaturan peramban, tekan tombol periksa ulang di bawah."
+                footer={
+                    <>
+                        <Button variant="ghost" onClick={() => setGuideOpen(false)}>Tutup</Button>
+                        <Button
+                            onClick={() => {
+                                const next = getNotificationStatus();
+                                setStatus(next);
+                                if (next !== 'denied') setGuideOpen(false);
+                            }}
+                        >
+                            <RefreshCw className="size-4" /> Saya sudah mengizinkan
+                        </Button>
+                    </>
+                }
+            >
+                <ol className="list-decimal space-y-2.5 pl-5 text-xs leading-relaxed text-ink">
+                    {guide.steps.map((step, i) => <li key={i}>{step}</li>)}
+                </ol>
+            </BottomSheet>
+        </>
+    );
+}
+
+/**
+ * Kartu "Aktifkan notifikasi" untuk beranda, layar sukses pasca-aksi, dan pita detail permohonan berjalan.
+ * Hanya memanggil Notification.requestPermission() setelah tombol diketuk pengguna.
+ */
+export function NotificationPromptCard({
+    compact = false,
+    title = 'Aktifkan notifikasi',
+    description = 'Agar Anda langsung tahu saat tim meminta data, ada teguran, atau hasil akhir terbit.',
+}: {
+    compact?: boolean;
+    title?: string;
+    description?: string;
+}) {
+    const [status, setStatus] = useState<NotifStatus>(() => getNotificationStatus());
+    const [suppressed, setSuppressed] = useState(false);
+    const [guideOpen, setGuideOpen] = useState(false);
+    const [installGuide, setInstallGuide] = useState<Exclude<InstallOutcome, 'prompted'> | null>(null);
+
+    if (status === 'granted' || status === 'unsupported') return null;
+
+    const iosNeedsInstall = isIos() && !isStandalone();
+    const guide = browserUnblockGuide();
+
+    const onEnable = async () => {
+        if (iosNeedsInstall) {
+            const res = await install();
+            if (res !== 'prompted') setInstallGuide(res);
+            return;
+        }
+        if (status === 'denied') {
+            setGuideOpen(true);
+            return;
+        }
+        const res = await requestNotificationPermission();
+        setStatus(res.status);
+        if (res.suppressed || res.status === 'denied') {
+            setSuppressed(res.suppressed);
+            setGuideOpen(true);
+        }
+    };
+
+    return (
+        <>
+            <div
+                data-notif-prompt-card
+                className={
+                    compact
+                        ? 'mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs text-brand-900'
+                        : 'mb-6 flex flex-col gap-3 rounded-2xl border border-brand-200 bg-white p-4 sm:flex-row sm:items-center'
+                }
+            >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-900 text-gold-400">
+                    {status === 'denied' ? <BellOff className="size-4" /> : <Bell className="size-4" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-ink">
+                        {iosNeedsInstall ? 'Pasang dulu ke layar utama untuk menerima notifikasi' : status === 'denied' ? 'Notifikasi sedang diblokir' : title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                        {suppressed
+                            ? 'Peramban menahan kotak izin otomatis. Buka ikon gembok di bilah alamat untuk mengizinkan.'
+                            : description}
+                    </p>
+                </div>
+                <Button size="sm" variant={status === 'denied' ? 'secondary' : 'primary'} onClick={onEnable}>
+                    {iosNeedsInstall ? 'Cara pasang' : status === 'denied' ? 'Cara mengaktifkan' : 'Aktifkan notifikasi'}
+                </Button>
+            </div>
+
+            <BottomSheet
+                open={guideOpen}
+                onOpenChange={setGuideOpen}
+                title={guide.title}
+                description={suppressed ? 'Kotak izin ditahan peramban karena sebelumnya ditutup beberapa kali.' : 'Ikuti langkah berikut untuk membuka blokir notifikasi.'}
+                footer={
+                    <>
+                        <Button variant="ghost" onClick={() => setGuideOpen(false)}>Tutup</Button>
+                        <Button
+                            onClick={() => {
+                                const next = getNotificationStatus();
+                                setStatus(next);
+                                if (next === 'granted') setGuideOpen(false);
+                            }}
+                        >
+                            <RefreshCw className="size-4" /> Saya sudah mengizinkan
+                        </Button>
+                    </>
+                }
+            >
+                <ol className="list-decimal space-y-2.5 pl-5 text-xs leading-relaxed text-ink">
+                    {guide.steps.map((step, i) => <li key={i}>{step}</li>)}
+                </ol>
+            </BottomSheet>
+            <InstallGuideSheet outcome={installGuide} onClose={() => setInstallGuide(null)} />
+        </>
+    );
+}

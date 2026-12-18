@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { BrandMark, Logo, PageTitle } from '@/components/Brand';
 import { Icon } from '@/components/icons';
 import { NotificationBell } from '@/components/Notifications';
+import { PwaStatusBars } from '@/components/pwa/PwaStatusBars';
 import { Slot } from '@/components/Slot';
 import { Tapis } from '@/components/Tapis';
 import { UserMenu } from '@/components/UserMenu';
@@ -135,6 +136,7 @@ export default function AppLayout({ title, active, children, wide }: { title: st
                         </button>
                     </div>
                 )}
+                <PwaStatusBars authenticated />
                 <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur sm:px-6 lg:px-8">
                     <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Buka menu">
                         <Menu className="size-5" />
@@ -144,7 +146,14 @@ export default function AppLayout({ title, active, children, wide }: { title: st
                     </div>
                     <NotificationBell />
                 </header>
-                <main className={cn('mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>{children}</main>
+                <main className={cn('mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>
+                    {['penyusun', 'paket', 'pengguna', 'sakelar', 'identitas', 'audit'].includes(active ?? '') && (
+                        <div className="mb-4 rounded-xl border border-amber-200 bg-[#FCF1DC] px-4 py-2.5 text-xs text-[#7A4A06] md:hidden">
+                            Halaman penyusun layanan, tugas tim, dan administrasi lebih nyaman dibuka di komputer.
+                        </div>
+                    )}
+                    {children}
+                </main>
             </div>
             <Slot name="floating.assistant" />
         </>

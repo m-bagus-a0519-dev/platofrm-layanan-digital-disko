@@ -79,17 +79,18 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
                 )}
             </div>
 
-            {/* 4 kartu angka KPI */}
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <KpiCard label="Permohonan berjalan" value={data.kpis.running} sub="Aktif dalam lingkup" tone="blue" />
+            {/* 4 kartu angka KPI: di HP geser horizontal dengan Tertahan di posisi pertama (docs/14 §1) */}
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0">
+                <KpiCard className="order-2 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0" label="Permohonan berjalan" value={data.kpis.running} sub="Aktif dalam lingkup" tone="blue" />
                 <KpiCard
+                    className="order-3 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0"
                     label="Selesai 30 hari"
                     value={data.kpis.done_30d}
                     sub={data.kpis.avg_work_days !== null ? `Rata-rata ${data.kpis.avg_work_days} hari kerja` : 'Belum ada data 30 hari'}
                     tone="green"
                 />
-                <KpiCard label="Tertahan" value={data.kpis.stalled} sub={`Lewat ${stalledDays} hari tanpa progres`} tone="red" />
-                <KpiCard label="Menunggu OPD" value={data.kpis.waiting_opd} sub="Tidak dihitung keterlambatan" tone="amber" />
+                <KpiCard className="order-1 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0" label="Tertahan" value={data.kpis.stalled} sub={`Lewat ${stalledDays} hari tanpa progres`} tone="red" />
+                <KpiCard className="order-4 min-w-[200px] shrink-0 snap-start lg:order-none lg:min-w-0" label="Menunggu OPD" value={data.kpis.waiting_opd} sub="Tidak dihitung keterlambatan" tone="amber" />
             </div>
 
             <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -256,7 +257,7 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
     );
 }
 
-function KpiCard({ label, value, sub, tone }: { label: string; value: number; sub: string; tone: 'blue' | 'green' | 'red' | 'amber' }) {
+function KpiCard({ label, value, sub, tone, className }: { label: string; value: number; sub: string; tone: 'blue' | 'green' | 'red' | 'amber'; className?: string }) {
     const styles = {
         blue: { badge: 'bg-[#E7EEFB] text-[#1F3E85]', icon: CheckCircle2 },
         green: { badge: 'bg-[#E2F4EE] text-[#0B5B46]', icon: CheckCircle2 },
@@ -265,7 +266,7 @@ function KpiCard({ label, value, sub, tone }: { label: string; value: number; su
     }[tone];
     const IconComp = styles.icon;
     return (
-        <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <div className={cn('rounded-2xl border border-line bg-white p-4 sm:p-5', className)}>
             <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-muted">{label}</span>
                 <span className={cn('flex size-7 items-center justify-center rounded-lg', styles.badge)}>

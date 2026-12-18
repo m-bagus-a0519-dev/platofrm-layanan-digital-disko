@@ -3,6 +3,7 @@ import { ArrowUpRight, Inbox, Megaphone, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/icons';
+import { NotificationPromptCard } from '@/components/pwa/NotificationGate';
 import { Tapis } from '@/components/Tapis';
 import { buttonClass } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -76,6 +77,10 @@ export default function OpdDashboard({ stats, needAction, recent, services, anno
 
     return (
         <PortalLayout title="Beranda" active="beranda" hero={hero}>
+            <NotificationPromptCard
+                title="Aktifkan notifikasi"
+                description="Agar Anda langsung tahu saat tim meminta data, berkas dikembalikan, atau hasil akhir terbit."
+            />
             {announcements.some((a) => a.pending_ack) && (
                 <Link href="/pemberitahuan" className="mb-6 flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
                     <Megaphone className="size-4 shrink-0" />

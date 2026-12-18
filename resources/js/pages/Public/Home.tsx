@@ -4,6 +4,8 @@ import { Logo, PageTitle, useBrand } from '@/components/Brand';
 import { Icon } from '@/components/icons';
 import { JourneyIllustration } from '@/components/public/JourneyIllustration';
 import { LoginDialog, type DemoItem } from '@/components/public/LoginDialog';
+import { InstallButton } from '@/components/pwa/InstallFlow';
+import { PwaStatusBars } from '@/components/pwa/PwaStatusBars';
 import { Slot } from '@/components/Slot';
 import { Tapis } from '@/components/Tapis';
 import { Flash } from '@/layouts/Flash';
@@ -83,10 +85,11 @@ export default function PublicHome({ services, demoAccounts, openLogin = false, 
             <PageTitle title={brand.name} />
             <Flash />
             <div className="min-h-screen bg-canvas text-ink">
+                <PwaStatusBars authenticated={false} />
                 {/* Bilah atas publik */}
-                <header className="sticky top-0 z-30 overflow-hidden bg-brand-900 text-white">
+                <header className="sticky top-0 z-30 overflow-hidden bg-brand-900 text-white pt-safe">
                     <Tapis className="pointer-events-none absolute inset-0 text-gold-400" opacity={0.13} />
-                    <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+                    <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
                         <a href="#top" className="min-w-0 shrink">
                             <Logo light />
                         </a>
@@ -95,11 +98,14 @@ export default function PublicHome({ services, demoAccounts, openLogin = false, 
                             <a href="#cara-kerja" className="hover:text-gold-400">Cara kerja</a>
                             <a href="#kontak" className="hover:text-gold-400">Kontak</a>
                         </nav>
-                        <div className="ml-auto">
+                        <div className="ml-auto flex items-center gap-2">
+                            <div className="md:hidden">
+                                <InstallButton label="Pasang" variant="gold" />
+                            </div>
                             <button
                                 type="button"
                                 onClick={openGeneralLogin}
-                                className="inline-flex items-center gap-2 rounded-xl bg-gold-400 px-4 py-2 text-sm font-bold text-brand-950 transition hover:bg-gold-300"
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-white/12 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20 md:bg-gold-400 md:px-4 md:text-sm md:text-brand-950 md:ring-0 md:hover:bg-gold-300"
                             >
                                 <LogIn className="size-4" /> Masuk
                             </button>
@@ -147,6 +153,15 @@ export default function PublicHome({ services, demoAccounts, openLogin = false, 
                         <div className="hidden sm:block">
                             <JourneyIllustration />
                         </div>
+                        {/* Perjalanan permohonan vertikal ringkas untuk layar HP (docs/14 §1) */}
+                        <ol className="space-y-2.5 sm:hidden" aria-label="Perjalanan permohonan">
+                            {['1. Pengajuan oleh OPD', '2. Verifikasi berkas pintu depan', '3. Tim teknis bekerja sesuai alur', '4. Hasil akhir diterima OPD'].map((step, idx) => (
+                                <li key={step} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-white ring-1 ring-white/15">
+                                    <span className={`size-2.5 shrink-0 rounded-full ${idx === 3 ? 'bg-gold-400' : 'bg-gold-300/70'}`} />
+                                    <span>{step}</span>
+                                </li>
+                            ))}
+                        </ol>
                     </div>
                 </section>
 
@@ -177,6 +192,27 @@ export default function PublicHome({ services, demoAccounts, openLogin = false, 
                         )}
                     </div>
 
+                    {/* Ubin kategori 2x2 ringkas di HP untuk lompat cepat ke kategori (docs/14 §1) */}
+                    {grouped.length > 1 && !query && (
+                        <div className="mb-6 grid grid-cols-2 gap-2.5 sm:hidden">
+                            {grouped.map(([cat, items]) => (
+                                <a
+                                    key={cat}
+                                    href={`#kat-${cat.toLowerCase().replace(/\s+/g, '-')}`}
+                                    className="flex items-center gap-2.5 rounded-2xl border border-line bg-white p-3"
+                                >
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-900 text-gold-400">
+                                        <Icon name={items[0].icon} className="size-4" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block truncate text-xs font-bold text-ink">{cat}</span>
+                                        <span className="block text-[11px] text-muted">{items.length} layanan</span>
+                                    </span>
+                                </a>
+                            ))}
+                        </div>
+                    )}
+
                     {grouped.length === 0 ? (
                         <div className="rounded-2xl border border-line bg-white p-10 text-center">
                             <p className="text-sm font-semibold text-ink">Tidak ada layanan yang cocok dengan "{query}".</p>
@@ -185,7 +221,7 @@ export default function PublicHome({ services, demoAccounts, openLogin = false, 
                     ) : (
                         <div className="space-y-10">
                             {grouped.map(([category, items]) => (
-                                <div key={category}>
+                                <div key={category} id={`kat-${category.toLowerCase().replace(/\s+/g, '-')}`}>
                                     <div className="mb-4 flex items-center gap-3.5">
                                         <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-900 text-gold-400">
                                             <Icon name={items[0].icon} className="size-6" />

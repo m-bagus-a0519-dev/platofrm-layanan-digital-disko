@@ -41,7 +41,8 @@ final class MemberDashboard
             ->limit(25)->get()->map($row)->values();
 
         $waitingOpd = (clone $myStages)->where('status', 'waiting_opd')->limit(10)->get()->map($row)->values();
-        $upcoming = (clone $myStages)->where('status', 'waiting')->limit(8)->get()->map($row)->values();
+        $upcoming = (clone $myStages)->with('request.stages')->where('status', 'waiting')->limit(8)->get()
+            ->map(fn (RequestStage $s) => $row($s) + ['estimate' => StageStats::estimateForWaiting($s)])->values();
 
         $inquiries = Inquiry::with(['request', 'sender', 'team'])
             ->whereNull('answer')

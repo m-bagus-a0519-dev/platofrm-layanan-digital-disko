@@ -3,12 +3,13 @@
  * - Hanya menyimpan aset statis hasil build (/build/assets/*), ikon, dan /offline.html.
  * - Tidak pernah menyimpan halaman terautentikasi, respons X-Inertia JSON, atau berkas unduhan privat.
  */
-const CACHE_NAME = 'portal-spbe-static-v1';
+const CACHE_NAME = 'portal-spbe-static-v2';
 const PRECACHE = ['/offline.html', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
+    // Jangan skipWaiting otomatis: versi baru diaktifkan lewat tombol "Muat ulang" (docs/14 §6).
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
+        caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)),
     );
 });
 
@@ -21,7 +22,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-    if (event.data && event.data.type === 'CLEAR_CACHES') {
+    if (!event.data) return;
+    if (event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+    if (event.data.type === 'CLEAR_CACHES') {
         event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
     }
 });

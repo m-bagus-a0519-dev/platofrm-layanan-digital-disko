@@ -1,6 +1,8 @@
 import '../css/app.css';
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
+import { initInstallCapture } from './lib/install';
+import { registerPwaServiceWorker } from './lib/pwa';
 
 const corePages = import.meta.glob('./pages/**/*.tsx');
 const modulePages = import.meta.glob('../../modules/*/resources/js/pages/**/*.tsx');
@@ -31,14 +33,18 @@ createInertiaApp({
     setup({ el, App, props }) {
         createRoot(el!).render(<App {...props} />);
     },
-    progress: { color: '#f5b83d' },
+    progress: { color: '#F2B33D' },
 });
 
-// Daftarkan Service Worker PWA (hanya di konteks aman / localhost; tidak meng-cache data Inertia).
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator && (window.isSecureContext || window.location.hostname === 'localhost')) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-            // Abaikan bila SW diblokir kebijakan peramban lokal.
-        });
+// Tangkap beforeinstallprompt sejak awal, daftarkan SW, dan tangani galat jaringan Inertia dengan ramah.
+initInstallCapture();
+registerPwaServiceWorker();
+
+if (typeof window !== 'undefined') {
+    router.on('networkError', (event) => {
+        if (!navigator.onLine) {
+            event.preventDefault();
+            window.dispatchEvent(new CustomEvent('pwa:offline-error'));
+        }
     });
 }

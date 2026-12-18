@@ -79,12 +79,17 @@ final class SupervisorDashboard
         }
         $waitingOpd = ServiceRequest::scopeWaitingOpd($scopeReq(ServiceRequest::query()))->count();
 
-        $stalledQuery = $scopeReq(ServiceRequest::with(['service', 'opd', 'phases', 'stages.team', 'version']))
+        $activeCandidates = $scopeReq(ServiceRequest::with(['service', 'opd', 'phases', 'stages.team', 'version']))
             ->whereNotIn('status', ServiceRequest::CLOSED)
-            ->where('updated_at', '<', $stalledCutoff);
-        $stalledCount = (clone $stalledQuery)->count();
-        $attention = (clone $stalledQuery)->oldest('updated_at')->limit(12)->get()->map(function (ServiceRequest $r) use ($u) {
+            ->oldest('updated_at')
+            ->get()
+            ->filter(fn (ServiceRequest $r) => StageStats::isStalled($r))
+            ->values();
+
+        $stalledCount = $activeCandidates->count();
+        $attention = $activeCandidates->take(12)->map(function (ServiceRequest $r) use ($u) {
             $active = $r->stages->first(fn ($s) => $s->isActive());
+            $limit = StageStats::stallDaysFor($r, $active);
 
             return [
                 'id' => $r->id,
@@ -94,7 +99,8 @@ final class SupervisorDashboard
                 'opd' => $r->opd->short ?: $r->opd->name,
                 'team' => $active?->team?->name ?? 'Tim Verifikasi',
                 'stage' => $active?->name ?? $r->statusLabel(),
-                'days_stalled' => max(1, (int) $r->updated_at->diffInDays(now())),
+                'days_stalled' => max(1, (int) ($active?->updated_at ?? $r->updated_at)->diffInDays(now())),
+                'stall_limit' => $limit,
                 'can_inquire' => Access::canInquire($u, $r),
                 'inquiry_teams' => Access::inquirableTeamsFor($u, $r),
             ];

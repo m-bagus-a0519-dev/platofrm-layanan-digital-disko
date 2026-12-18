@@ -60,28 +60,47 @@ class BrandingController extends Controller
         ]);
     }
 
-    /** Manifest PWA dinamis mengikuti identitas portal (Branding::data). */
+    /** Ikon PWA yang dibangkitkan dari logo Identitas portal (180/192/512/maskable-512). */
+    public function pwaIcon(string $variant)
+    {
+        $path = Branding::pwaIconPath($variant);
+        abort_unless($path, 404);
+
+        return response()->file(Storage::disk('local')->path($path), [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'public, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Manifest PWA dinamis mengikuti identitas portal (docs/14 §5–6): tanpa orientation, ada shortcuts, ikon dari logo bila ada. */
     public function manifest()
     {
         $brand = Branding::data();
         $name = $brand['name'] ?: 'Portal Layanan SPBE';
         $short = Str::limit($name, 18, '');
+        $v = $brand['logo'] ? ('?v='.substr(md5($brand['logo']), 0, 8)) : '';
+        $iconUrl = fn (string $variant, string $fallback) => Branding::pwaIconPath($variant) ? "/branding/icon/{$variant}{$v}" : $fallback;
 
         $payload = [
+            'id' => '/',
             'name' => $name,
             'short_name' => $short,
             'description' => trim(($brand['subtitle'] ?? '').' — '.($brand['institution'] ?? ''), ' —'),
-            'start_url' => '/beranda',
+            'start_url' => '/beranda?sumber=pwa',
             'scope' => '/',
             'display' => 'standalone',
-            'orientation' => 'portrait-primary',
-            'background_color' => '#f5f6fa',
-            'theme_color' => '#14306b',
+            'background_color' => '#F4F6FA',
+            'theme_color' => '#13213F',
             'lang' => 'id',
             'icons' => [
-                ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => '/icons/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => $iconUrl('192', '/icons/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $iconUrl('512', '/icons/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $iconUrl('maskable-512', '/icons/icon-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ],
+            'shortcuts' => [
+                ['name' => 'Ajukan layanan', 'short_name' => 'Ajukan', 'url' => '/layanan'],
+                ['name' => 'Antrean saya', 'short_name' => 'Antrean', 'url' => '/permohonan'],
             ],
         ];
 

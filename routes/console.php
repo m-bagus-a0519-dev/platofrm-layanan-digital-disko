@@ -21,6 +21,15 @@ Artisan::command('portal:pengingat', function () {
 
 Schedule::command('portal:pengingat')->dailyAt('08:05');
 
+// Hitung ulang statistik durasi langkah 90 hari terakhir untuk perkiraan giliran (docs/14 §8).
+Artisan::command('portal:statistik-langkah', function () {
+    $stats = \App\Support\StageStats::rebuild();
+    $ready = collect($stats)->filter(fn ($s) => $s['avg_days'] !== null)->count();
+    $this->info('Statistik langkah diperbarui: '.count($stats)." pasangan layanan/langkah ({$ready} memenuhi minimal ". \App\Support\StageStats::MIN_SAMPLES .' sampel).');
+})->purpose('Hitung cache harian rata-rata durasi langkah 90 hari terakhir (docs/14)');
+
+Schedule::command('portal:statistik-langkah')->dailyAt('02:00');
+
 // Migrasi bertahap item & kartu paket lama ke model tunggal Kebutuhan + Hasil kerja (docs/09 poin 8).
 Artisan::command('portal:migrasi-tugas-tim', function () {
     $r = \App\Workflow\LegacyTaskMigrator::migrateAll();

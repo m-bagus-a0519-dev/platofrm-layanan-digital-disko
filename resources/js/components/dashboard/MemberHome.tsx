@@ -21,7 +21,7 @@ export interface MemberData {
     inquiries: { id: number; kind: string; message: string; from: string; team: string; request: { id: number; ticket_no: string; title: string }; created_at: string }[];
     queue: StageRow[];
     waitingOpd: StageRow[];
-    upcoming: StageRow[];
+    upcoming: (StageRow & { estimate?: { steps_ahead: number; estimate_days: number | null; label: string } })[];
     thisWeek: { label: string; title: string; href: string; urgent: boolean }[];
     contribution: { done_month: number; avg_days: number | null };
 }
@@ -126,24 +126,39 @@ export function MemberHome({ data }: { data: MemberData }) {
                     )}
                 </Card>
 
-                {/* Dua kartu: Menunggu pihak lain & Akan datang */}
+                {/* Dua kartu: Segera giliran Anda (dengan perkiraan) & Menunggu pihak lain (terlipat di HP) */}
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2">
                     <Card className="rounded-2xl border border-line shadow-none ring-0">
-                        <CardHeader title={<span className="flex items-center gap-2"><Hourglass className="size-4 text-amber-600" /> Menunggu pihak lain</span>} />
+                        <CardHeader title={<span className="flex items-center gap-2"><CalendarClock className="size-4 text-brand-700" /> Segera giliran Anda</span>} description="Langkah mendatang beserta perkiraan giliran." />
+                        {data.upcoming.length ? (
+                            <ul className="divide-y divide-slate-100 border-t border-slate-100">
+                                {data.upcoming.map((s) => (
+                                    <li key={s.id}>
+                                        <Link href={`/permohonan/${s.request.id}`} className="block px-5 py-3 hover:bg-slate-50">
+                                            <p className="truncate text-sm font-semibold text-ink">{s.name} — {s.request.title}</p>
+                                            <p className="mt-0.5 text-xs text-muted">
+                                                {s.request.ticket_no} · {s.request.opd}
+                                                {s.estimate && <span className="ml-1.5 font-semibold text-brand-700">· {s.estimate.label}</span>}
+                                            </p>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="px-5 pb-5 text-sm text-muted">Tidak ada langkah mendatang.</p>
+                        )}
+                    </Card>
+                    <details className="rounded-2xl border border-line bg-white md:open" open>
+                        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold text-ink">
+                            <span className="flex items-center gap-2"><Hourglass className="size-4 text-amber-600" /> Menunggu pihak lain</span>
+                            <span className="text-xs font-medium text-muted">({data.waitingOpd.length})</span>
+                        </summary>
                         {data.waitingOpd.length ? (
                             <ul className="divide-y divide-slate-100 border-t border-slate-100">{data.waitingOpd.map((s) => <StageItem key={s.id} s={s} compact />)}</ul>
                         ) : (
                             <p className="px-5 pb-5 text-sm text-muted">Tidak ada yang menunggu OPD.</p>
                         )}
-                    </Card>
-                    <Card className="rounded-2xl border border-line shadow-none ring-0">
-                        <CardHeader title={<span className="flex items-center gap-2"><CalendarClock className="size-4 text-slate-500" /> Akan datang</span>} />
-                        {data.upcoming.length ? (
-                            <ul className="divide-y divide-slate-100 border-t border-slate-100">{data.upcoming.map((s) => <StageItem key={s.id} s={s} compact />)}</ul>
-                        ) : (
-                            <p className="px-5 pb-5 text-sm text-muted">Tidak ada langkah mendatang.</p>
-                        )}
-                    </Card>
+                    </details>
                 </div>
             </div>
 

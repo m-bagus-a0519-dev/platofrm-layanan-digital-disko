@@ -46,13 +46,21 @@ export function LoginDialog({ open, onOpenChange, serviceName, intended, demoAcc
         form.post('/login', { preserveScroll: true });
     };
 
+    const fromPwa =
+        (typeof window !== 'undefined' && window.location.search.includes('sumber=pwa')) ||
+        (intended?.includes('sumber=pwa') ?? false);
+
     return (
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
             size="md"
             title={serviceName ? `Masuk untuk mengajukan ${serviceName}` : 'Masuk ke portal'}
-            description="Gunakan akun dinas yang diberikan admin. Setelah masuk, Anda langsung diarahkan ke halaman tujuan."
+            description={
+                fromPwa
+                    ? 'Masuk sekali untuk mulai menggunakan aplikasi.'
+                    : 'Gunakan akun dinas yang diberikan admin. Setelah masuk, Anda langsung diarahkan ke halaman tujuan.'
+            }
         >
             <form className="space-y-4" onSubmit={submit}>
                 <Field label="Email dinas" required error={form.errors.email}>

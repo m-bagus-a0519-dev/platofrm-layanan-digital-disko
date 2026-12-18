@@ -1,6 +1,10 @@
 import * as M from '@radix-ui/react-dropdown-menu';
 import { router, usePage } from '@inertiajs/react';
-import { ChevronDown, ChevronRight, LogOut, Repeat } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, LogOut, Repeat } from 'lucide-react';
+import { useState } from 'react';
+import { InstallGuideSheet } from '@/components/pwa/InstallFlow';
+import { install, isStandalone, type InstallOutcome } from '@/lib/install';
+import { clearPwaCaches } from '@/lib/pwa';
 import type { SharedProps } from '@/types';
 import { Avatar } from './ui/misc';
 import { cn } from '@/lib/utils';
@@ -9,10 +13,17 @@ import { cn } from '@/lib/utils';
 
 export function UserMenu({ dark, compact }: { dark?: boolean; compact?: boolean }) {
     const { user, demo_accounts: demo = [] } = usePage<SharedProps>().props.auth!;
+    const [installGuide, setInstallGuide] = useState<Exclude<InstallOutcome, 'prompted'> | null>(null);
+    const installed = isStandalone();
     const order = ['Perangkat Daerah', 'Tim Verifikasi', 'Tim layanan', 'Pimpinan dan koordinator', 'Pengelola'];
     const grouped = demo.reduce<Record<string, typeof demo>>((acc, d) => ((acc[d.group] ??= []).push(d), acc), {});
     const groups = Object.fromEntries(order.filter((g) => grouped[g]).map((g) => [g, grouped[g]]));
+    const triggerInstall = async () => {
+        const res = await install();
+        if (res !== 'prompted') setInstallGuide(res);
+    };
     return (
+        <>
         <M.Root>
             <M.Trigger className={cn('flex items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition-colors', dark ? 'hover:bg-white/10' : 'hover:bg-slate-100')}>
                 <Avatar name={user.name} className={dark ? 'bg-gold-400 text-brand-950' : undefined} />
@@ -63,12 +74,28 @@ export function UserMenu({ dark, compact }: { dark?: boolean; compact?: boolean 
                             </M.Sub>
                         </>
                     )}
+                    {!installed && (
+                        <>
+                            <M.Separator className="my-1 h-px bg-slate-100" />
+                            <M.Item onSelect={triggerInstall} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 outline-none data-[highlighted]:bg-slate-100">
+                                <Download className="size-4" /> Pasang aplikasi
+                            </M.Item>
+                        </>
+                    )}
                     <M.Separator className="my-1 h-px bg-slate-100" />
-                    <M.Item onSelect={() => router.post('/logout')} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 outline-none data-[highlighted]:bg-slate-100">
+                    <M.Item
+                        onSelect={() => {
+                            clearPwaCaches();
+                            router.post('/logout');
+                        }}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 outline-none data-[highlighted]:bg-slate-100"
+                    >
                         <LogOut className="size-4" /> Keluar
                     </M.Item>
                 </M.Content>
             </M.Portal>
         </M.Root>
+        <InstallGuideSheet outcome={installGuide} onClose={() => setInstallGuide(null)} />
+        </>
     );
 }

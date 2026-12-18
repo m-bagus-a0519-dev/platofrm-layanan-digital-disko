@@ -33,11 +33,13 @@ class PwaAndOptimizationTest extends TestCase
         $res = $this->get('/manifest.webmanifest')->assertOk();
         $this->assertStringContainsString('application/manifest+json', (string) $res->headers->get('Content-Type'));
         $res->assertJsonFragment([
+            'id' => '/',
             'name' => config('portal.branding.name'),
-            'start_url' => '/beranda',
+            'start_url' => '/beranda?sumber=pwa',
             'display' => 'standalone',
-            'theme_color' => '#14306b',
+            'theme_color' => '#13213F',
         ]);
+        $this->assertArrayNotHasKey('orientation', $res->json());
 
         // Setelah superadmin mengubah nama portal, manifest langsung ikut berubah (cache ter-invalidate).
         Branding::saveTexts(['name' => 'Portal SPBE Uji']);

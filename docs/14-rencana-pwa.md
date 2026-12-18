@@ -1,6 +1,6 @@
 # Rencana PWA (18 Des 2026)
 
-Status: **rancangan disetujui, belum diterapkan.** Mockup: kanvas desain, halaman *Mobile (PWA)* (baris "PWA: pasang,
+Status: **sesi P1 dan P2 diterapkan (18 Des 2026); sesi P3 (push, email cadangan, sesi perangkat) belum diterapkan.** Mockup: kanvas desain, halaman *Mobile (PWA)* (baris "PWA: pasang,
 notifikasi, giliran tim, pengawas") dan *Redesain desktop*. Melanjutkan PWA dasar prototype 8 (manifest, `public/sw.js`,
 `/offline.html`).
 
