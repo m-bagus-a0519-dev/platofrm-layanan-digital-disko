@@ -354,7 +354,7 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
                                             </div>
                                             <div className="flex h-2 overflow-hidden rounded-full bg-slate-100">
                                                 {t.stalled > 0 && <div className="bg-[#C83737]" style={{ width: `${(t.stalled / maxLoad) * 100}%` }} />}
-                                                {normalActive > 0 && <div className={tc(t.color).dot} style={{ width: `${(normalActive / maxLoad) * 100}%` }} />}
+                                                {normalActive > 0 && <div className="bg-blue-500" style={{ width: `${(normalActive / maxLoad) * 100}%` }} />}
                                                 {t.waiting > 0 && <div className="bg-slate-300" style={{ width: `${(t.waiting / maxLoad) * 100}%` }} />}
                                             </div>
                                         </Link>
@@ -362,7 +362,7 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
                                 })}
                                 <p className="flex flex-wrap gap-x-3 gap-y-1 px-2 pt-1 text-[11px] text-muted">
                                     <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-[#C83737]" /> Tertahan</span>
-                                    <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-brand-700" /> Aktif normal</span>
+                                    <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-blue-500" /> Aktif normal</span>
                                     <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-slate-300" /> Akan datang</span>
                                 </p>
                             </div>
