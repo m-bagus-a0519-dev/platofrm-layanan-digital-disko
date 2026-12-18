@@ -101,11 +101,13 @@ export function NotificationPromptCard({
     description?: string;
 }) {
     const [status, setStatus] = useState<NotifStatus>(() => getNotificationStatus());
+    const [closed, setClosed] = useState(false);
     const [suppressed, setSuppressed] = useState(false);
     const [guideOpen, setGuideOpen] = useState(false);
     const [installGuide, setInstallGuide] = useState<Exclude<InstallOutcome, 'prompted'> | null>(null);
 
-    if (status === 'granted' || status === 'unsupported') return null;
+    // Status 'denied' ditangani oleh peringatan mengambang ramping di PwaStatusBars agar tidak memakan ruang kartu besar.
+    if (closed || status === 'granted' || status === 'denied' || status === 'unsupported') return null;
 
     const iosNeedsInstall = isIos() && !isStandalone();
     const guide = browserUnblockGuide();
@@ -114,10 +116,6 @@ export function NotificationPromptCard({
         if (iosNeedsInstall) {
             const res = await install();
             if (res !== 'prompted') setInstallGuide(res);
-            return;
-        }
-        if (status === 'denied') {
-            setGuideOpen(true);
             return;
         }
         const res = await requestNotificationPermission();
@@ -139,11 +137,11 @@ export function NotificationPromptCard({
                 }
             >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-900 text-gold-400">
-                    {status === 'denied' ? <BellOff className="size-4" /> : <Bell className="size-4" />}
+                    <Bell className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-ink">
-                        {iosNeedsInstall ? 'Pasang dulu ke layar utama untuk menerima notifikasi' : status === 'denied' ? 'Notifikasi sedang diblokir' : title}
+                        {iosNeedsInstall ? 'Pasang dulu ke layar utama untuk menerima notifikasi' : title}
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
                         {suppressed
@@ -151,9 +149,17 @@ export function NotificationPromptCard({
                             : description}
                     </p>
                 </div>
-                <Button size="sm" variant={status === 'denied' ? 'secondary' : 'primary'} onClick={onEnable}>
-                    {iosNeedsInstall ? 'Cara pasang' : status === 'denied' ? 'Cara mengaktifkan' : 'Aktifkan notifikasi'}
+                <Button size="sm" variant="primary" onClick={onEnable}>
+                    {iosNeedsInstall ? 'Cara pasang' : 'Aktifkan'}
                 </Button>
+                <button
+                    type="button"
+                    aria-label="Tutup sementara"
+                    onClick={() => setClosed(true)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                    <X className="size-4" />
+                </button>
             </div>
 
             <BottomSheet
