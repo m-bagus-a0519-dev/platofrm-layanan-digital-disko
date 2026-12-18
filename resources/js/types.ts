@@ -32,10 +32,12 @@ export interface SharedProps {
 
 export interface RequestSummary {
     id: number; ticket_no: string | null; title: string; status: string; status_label: string;
+    is_emergency?: boolean; is_stalled?: boolean;
+    can_inquire?: boolean; inquiry_teams?: { id: number; name: string }[];
     service: { id: number; name: string; icon: string; code: string };
     opd: { id: number; name: string; short?: string | null };
     progress: number; phase?: string | null; phase_count: number; phase_position?: number | null;
-    active_stages: { name: string; status: string; team: string; color: string }[];
+    active_stages: { id?: number; name: string; status: string; team_id?: number; team: string; color: string; assignee?: string | null }[];
     submitted_at?: string | null; updated_at?: string | null;
 }
 

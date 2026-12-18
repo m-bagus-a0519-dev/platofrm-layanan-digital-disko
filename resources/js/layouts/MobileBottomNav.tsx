@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, Home, Inbox, LayoutGrid, LogOut, PlusCircle, User as UserIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Icon } from '@/components/icons';
 import { InstallButton } from '@/components/pwa/InstallFlow';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Avatar } from '@/components/ui/misc';
@@ -110,6 +111,26 @@ export function MobileBottomNav({ active }: { active?: string }) {
                             </p>
                         </div>
                     </div>
+                    {auth.nav.filter((n) => !['beranda', 'permohonan', 'notifikasi', 'layanan'].includes(n.key)).length > 0 && (
+                        <div className="space-y-1">
+                            <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Menu lainnya</p>
+                            <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-line bg-white">
+                                {auth.nav
+                                    .filter((n) => !['beranda', 'permohonan', 'notifikasi', 'layanan'].includes(n.key))
+                                    .map((n) => (
+                                        <Link
+                                            key={n.key}
+                                            href={n.href}
+                                            onClick={() => setAccountOpen(false)}
+                                            className="flex min-h-[44px] items-center gap-3 px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-slate-50"
+                                        >
+                                            <Icon name={n.icon} className="size-4 text-brand-700" />
+                                            <span className="flex-1 truncate">{n.label}</span>
+                                        </Link>
+                                    ))}
+                            </div>
+                        </div>
+                    )}
                     <div className="flex flex-col gap-2">
                         <InstallButton label="Pasang aplikasi di HP" variant="secondary" className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-ink hover:bg-slate-50" />
                         <button

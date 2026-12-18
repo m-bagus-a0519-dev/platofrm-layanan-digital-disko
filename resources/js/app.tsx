@@ -48,3 +48,17 @@ if (typeof window !== 'undefined') {
         }
     });
 }
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('vite:preloadError', (event) => {
+        event.preventDefault();
+        try {
+            if (!window.sessionStorage.getItem('pwa_chunk_reloaded')) {
+                window.sessionStorage.setItem('pwa_chunk_reloaded', '1');
+                window.location.reload();
+            }
+        } catch {
+            window.location.reload();
+        }
+    });
+}

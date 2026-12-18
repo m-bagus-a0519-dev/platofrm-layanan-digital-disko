@@ -215,3 +215,11 @@ Ringkasan; rincian di docs/07 (keputusan UI/UX), docs/08 (modul), docs/09 (pelon
 - **Di luar rencana docs/07–09 (dicatat sebagai keputusan):** PWA aman sesi (service worker hanya aset statis) dan indeks performa basis data.
 - **17 Des (perapian):** seluruh pekerjaan di-commit; `jalankan.bat`, README, dan docs/01 menjalankan `portal:migrasi-tugas-tim` sesudah seed; instruksi uji peramban agent dipindah ke `docs/12-instruksi-uji-peramban-agent.md`, laporan uji lama ke `docs/uji/`.
 - **Catatan terbuka:** seeder sengaja belum memanggil migrasi tugas tim karena sebagian uji mengandalkan data model lama; panduan AI (modul Ai) masih memakai istilah model lama dan perlu diperbarui sebelum sakelarnya dinyalakan.
+
+## 18 Des — Perbaikan UI/UX Beranda, Daftar Permohonan, & Keandalan PWA (docs/17)
+
+- **Beranda Pengawas:** 4 kartu KPI dapat diklik ke daftar terfilter, pita darurat aktif, pembanding 30 hari & menunggu OPD >14 hari, grafik Masuk vs Selesai, segmen merah tertahan di Beban per tim + klik filter tim, penanda Belum diambil & Sudah ditegur, `InquiryDialog` otomatis mode teguran ke tim terkait, tombol cetak ringkasan, dan perbaikan `StageStats::isStalled()` untuk cabang paralel.
+- **Diagram Mobile (`MobileTrack`):** ketuk langkah membuka `BottomSheet` rincian + tombol Sebelumnya/Berikutnya tanpa menggulir halaman ke bawah.
+- **Beranda Anggota Tim:** penghapusan duplikasi antara *Tugas berikutnya*, *Antrean lainnya*, dan kartu *Minggu ini*; ringkasan kontribusi 1 baris; kartu kosong dipadatkan.
+- **Daftar Permohonan:** Desktop Split-View + *view switcher* Daftar ber-header, Mobile Compact Inbox + BottomSheet pratinjau, kartu lega OPD, filter `tertahan`/`team`/`lingkup`/OPD/`sort`.
+- **Keandalan PWA:** `sw.js` v3 menjaga `/offline.html` saat logout + fallback HTML, `vite:preloadError` auto-reload, `start_url` `'/?sumber=pwa'`, shortcut aman semua peran, banner melayang mobile dipindah ke `bottom-[72px]`, dan menu tambahan tersedia di BottomSheet Akun. Rincian lengkap di `docs/17-perbaikan-uiux-beranda-dan-daftar.md`.

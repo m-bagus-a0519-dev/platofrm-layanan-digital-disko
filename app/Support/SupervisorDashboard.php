@@ -10,9 +10,11 @@ use App\Models\Team;
 use App\Models\User;
 
 /**
- * Presenter beranda pengawas "Ringkasan layanan SPBE" (docs/16 §8):
- * semua angka dihitung di server dan dibatasi lingkup pengawasan (docs/13).
- * Mendukung pemilih lingkup (Semua tim / per bidang sesuai lingkup sah pengguna).
+ * Presenter beranda pengawas "Ringkasan layanan SPBE" (docs/16 §8 & docs/17 §1):
+ * - semua angka dihitung di server dan dibatasi lingkup pengawasan (docs/13);
+ * - mendukung pemilih lingkup (Semua tim / per bidang);
+ * - pita darurat aktif, pembanding 30 hari, menunggu OPD >14 hari, grafik Masuk vs Selesai,
+ *   beban tim dengan segmen tertahan akurat, dan penanda sudah ditegur / belum diambil.
  */
 final class SupervisorDashboard
 {
@@ -27,7 +29,6 @@ final class SupervisorDashboard
         $coordAllIds = $u->coordinatedTeamIds();
         $baseScopeIds = array_values(array_unique(array_merge($allSupervisedIds, $coordAllIds)));
 
-        // Daftar pilihan lingkup (hanya bidang yang berada di dalam lingkup sah pengguna).
         $allowedRoots = Team::with('children:id,parent_id,name')
             ->whereNull('parent_id')
             ->when(! $u->hasAllTeamSupervision(), fn ($q) => $q->where(fn ($w) => $w->whereIn('id', $baseScopeIds ?: [0])
@@ -39,7 +40,6 @@ final class SupervisorDashboard
         $availableBidangs = $allowedRoots->pluck('bidang')->filter()->unique()->sort()->values()->all();
         $activeScope = ($scopeFilter && in_array($scopeFilter, $availableBidangs, true)) ? $scopeFilter : 'all';
 
-        // Tentukan ID tim efektif berdasarkan filter bidang yang dipilih (tetap di dalam lingkup sah).
         if ($activeScope !== 'all') {
             $filteredRoots = $allowedRoots->where('bidang', $activeScope);
             $effectiveTeamIds = $filteredRoots->flatMap(fn (Team $t) => array_merge([$t->id], $t->children->pluck('id')->all()))->unique()->values()->all();
@@ -63,23 +63,56 @@ final class SupervisorDashboard
             return $q;
         };
 
-        $stalledDays = (int) config('workflow.stalled_days');
-        $stalledCutoff = now()->subDays($stalledDays);
-
-        // 4 kartu angka (KPI)
+        // 4 kartu angka (KPI) + pembanding periode & menunggu OPD > 14 hari
         $running = $scopeReq(ServiceRequest::query())->whereNotIn('status', ServiceRequest::CLOSED)->count();
         $done30Rows = $scopeReq(ServiceRequest::query())
             ->where('status', 'selesai')
             ->where('completed_at', '>=', now()->subDays(30))
             ->get(['id', 'submitted_at', 'completed_at']);
+        $prev30Count = $scopeReq(ServiceRequest::query())
+            ->where('status', 'selesai')
+            ->where('completed_at', '>=', now()->subDays(60))
+            ->where('completed_at', '<', now()->subDays(30))
+            ->count();
+        $done30Delta = $done30Rows->count() - $prev30Count;
+
         $avgWorkDays = null;
         if ($done30Rows->isNotEmpty()) {
             $totalDays = $done30Rows->sum(fn ($r) => $r->submitted_at && $r->completed_at ? $r->submitted_at->diffInSeconds($r->completed_at, true) / 86400 : 1);
             $avgWorkDays = round($totalDays / $done30Rows->count(), 1);
         }
-        $waitingOpd = ServiceRequest::scopeWaitingOpd($scopeReq(ServiceRequest::query()))->count();
 
-        $activeCandidates = $scopeReq(ServiceRequest::with(['service', 'opd', 'phases', 'stages.team', 'version']))
+        $waitingOpdQuery = ServiceRequest::scopeWaitingOpd($scopeReq(ServiceRequest::query()));
+        $waitingOpd = (clone $waitingOpdQuery)->count();
+        $waitingOpdLong = (clone $waitingOpdQuery)->where('updated_at', '<', now()->subDays(14))->count();
+
+        // Pita khusus Layanan Darurat yang sedang aktif (langsung tampil tanpa menunggu 3 hari).
+        $emergencies = $scopeReq(ServiceRequest::with(['service', 'opd', 'stages.team']))
+            ->where('verification_mode', 'auto')
+            ->whereNotIn('status', ServiceRequest::CLOSED)
+            ->latest('submitted_at')
+            ->limit(4)
+            ->get()
+            ->map(function (ServiceRequest $r) {
+                $active = $r->stages->first(fn ($s) => $s->isActive());
+
+                return [
+                    'id' => $r->id,
+                    'ticket_no' => $r->ticket_no,
+                    'title' => $r->title,
+                    'service' => $r->service->name,
+                    'opd' => $r->opd->short ?: $r->opd->name,
+                    'team' => $active?->team?->name ?? 'Tim Verifikasi',
+                    'stage' => $active?->name ?? $r->statusLabel(),
+                    'submitted_at' => ($r->submitted_at ?? $r->created_at)->toIso8601String(),
+                ];
+            })->values()->all();
+
+        // Daftar Perlu perhatian Anda (tertahan) + info sudah ditegur & belum diambil
+        $activeCandidates = $scopeReq(ServiceRequest::with([
+            'service', 'opd', 'phases', 'stages.team', 'stages.assignee', 'version',
+            'inquiries' => fn ($q) => $q->whereNull('answer')->latest(),
+        ]))
             ->whereNotIn('status', ServiceRequest::CLOSED)
             ->oldest('updated_at')
             ->get()
@@ -88,8 +121,9 @@ final class SupervisorDashboard
 
         $stalledCount = $activeCandidates->count();
         $attention = $activeCandidates->take(12)->map(function (ServiceRequest $r) use ($u) {
-            $active = $r->stages->first(fn ($s) => $s->isActive());
+            $active = StageStats::mostStalledStage($r) ?? $r->stages->first(fn ($s) => $s->isActive());
             $limit = StageStats::stallDaysFor($r, $active);
+            $openInq = $r->inquiries->first();
 
             return [
                 'id' => $r->id,
@@ -97,37 +131,46 @@ final class SupervisorDashboard
                 'title' => $r->title,
                 'service' => $r->service->name,
                 'opd' => $r->opd->short ?: $r->opd->name,
+                'team_id' => $active?->team_id,
                 'team' => $active?->team?->name ?? 'Tim Verifikasi',
                 'stage' => $active?->name ?? $r->statusLabel(),
+                'assignee' => $active?->assignee?->name,
+                'unassigned' => $active !== null && $active->status === 'ready' && $active->assignee_id === null,
                 'days_stalled' => max(1, (int) ($active?->updated_at ?? $r->updated_at)->diffInDays(now())),
                 'stall_limit' => $limit,
+                'has_open_inquiry' => $openInq !== null,
+                'last_inquiry_at' => $openInq?->created_at?->toIso8601String(),
                 'can_inquire' => Access::canInquire($u, $r),
                 'inquiry_teams' => Access::inquirableTeamsFor($u, $r),
             ];
         })->values()->all();
 
-        // Grafik 1: Permohonan masuk per minggu (8 minggu terakhir) dalam lingkup.
+        // Grafik 1: Permohonan Masuk vs Selesai per minggu (8 minggu terakhir) dalam lingkup.
         $weeklyIncoming = [];
         $eightWeeksAgo = now()->startOfWeek()->subWeeks(7);
         $recentSubmitted = $scopeReq(ServiceRequest::query())
             ->where('submitted_at', '>=', $eightWeeksAgo)
             ->get(['submitted_at']);
+        $recentCompleted = $scopeReq(ServiceRequest::query())
+            ->where('status', 'selesai')
+            ->where('completed_at', '>=', $eightWeeksAgo)
+            ->get(['completed_at']);
         for ($i = 7; $i >= 0; $i--) {
             $start = now()->startOfWeek()->subWeeks($i);
             $end = (clone $start)->endOfWeek();
             $weeklyIncoming[] = [
                 'label' => $start->locale('id')->translatedFormat('j M'),
                 'count' => $recentSubmitted->filter(fn ($r) => $r->submitted_at && $r->submitted_at->betweenIncluded($start, $end))->count(),
+                'done' => $recentCompleted->filter(fn ($r) => $r->completed_at && $r->completed_at->betweenIncluded($start, $end))->count(),
             ];
         }
 
-        // Grafik 2: Beban per tim (langkah aktif, tertahan, menunggu) dalam lingkup; tim koordinator di atas.
-        $stageAgg = RequestStage::query()
-            ->selectRaw('team_id, status, updated_at')
+        // Grafik 2: Beban per tim (aktif, tertahan sesuai StageStats::stallDaysFor, menunggu) dalam lingkup.
+        $stageAgg = RequestStage::with(['request.version'])
             ->whereIn('status', ['ready', 'in_progress', 'review', 'waiting'])
             ->whereHas('request', fn ($r) => $r->whereNotIn('status', ServiceRequest::CLOSED))
             ->when(! $isUnrestricted, fn ($q) => $q->whereIn('team_id', $effectiveTeamIds ?: [0]))
-            ->get();
+            ->get(['id', 'service_request_id', 'team_id', 'stage_key', 'status', 'updated_at']);
 
         $loadByTeam = [];
         foreach ($stageAgg as $st) {
@@ -137,7 +180,8 @@ final class SupervisorDashboard
                 $loadByTeam[$tid]['waiting']++;
             } else {
                 $loadByTeam[$tid]['active']++;
-                if ($st->updated_at && $st->updated_at->lt($stalledCutoff)) {
+                $limit = StageStats::stallDaysFor($st->request, $st);
+                if ($st->updated_at && $st->updated_at->lt(now()->subDays($limit))) {
                     $loadByTeam[$tid]['stalled']++;
                 }
             }
@@ -162,10 +206,14 @@ final class SupervisorDashboard
             ];
         })->sortBy(fn ($row) => [$row['is_mine'] ? 0 : 1, $row['name']])->values()->all();
 
-        // Pertanyaan dan teguran pengawas (dengan status dijawab).
+        // Pertanyaan & teguran pengawas: tersaring sesuai lingkup aktif, dan yang Menunggu (belum dijawab) di atas.
         $inquiries = Inquiry::with(['request', 'team'])
             ->where('from_user_id', $u->id)
-            ->latest()->limit(6)->get()
+            ->whereHas('request', fn ($q) => $scopeReq($q))
+            ->orderByRaw('CASE WHEN answer IS NULL THEN 0 ELSE 1 END')
+            ->latest()
+            ->limit(6)
+            ->get()
             ->map(fn ($q) => [
                 'id' => $q->id, 'kind' => $q->kind, 'message' => $q->message,
                 'team' => $q->team?->name ?? 'Tim Verifikasi',
@@ -174,7 +222,6 @@ final class SupervisorDashboard
                 'created_at' => $q->created_at->toIso8601String(),
             ])->values()->all();
 
-        // Layanan paling banyak diminta (30 hari terakhir dalam lingkup).
         $topServices = $scopeReq(ServiceRequest::with('service:id,name,code'))
             ->where('submitted_at', '>=', now()->subDays(30))
             ->get(['service_id'])
@@ -182,7 +229,6 @@ final class SupervisorDashboard
             ->map(fn ($rows) => ['name' => $rows->first()->service->name, 'count' => $rows->count()])
             ->sortByDesc('count')->take(5)->values()->all();
 
-        // Hasil akhir terbaru dalam lingkup.
         $recentResults = Result::with(['request.opd', 'request.service'])
             ->whereHas('request', fn ($q) => $scopeReq($q))
             ->latest()->limit(5)->get()
@@ -209,12 +255,15 @@ final class SupervisorDashboard
             'active_scope' => $activeScope,
             'scope_options' => $scopeOptions,
             'updated_at' => now()->toIso8601String(),
+            'emergencies' => $emergencies,
             'kpis' => [
                 'running' => $running,
                 'done_30d' => $done30Rows->count(),
+                'done_30d_delta' => $done30Delta,
                 'avg_work_days' => $avgWorkDays,
                 'stalled' => $stalledCount,
                 'waiting_opd' => $waitingOpd,
+                'waiting_opd_long' => $waitingOpdLong,
             ],
             'attention' => $attention,
             'weekly_incoming' => $weeklyIncoming,

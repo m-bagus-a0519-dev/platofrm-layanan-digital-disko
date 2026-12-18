@@ -90,3 +90,20 @@
 .react-flow__node.selected > div { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 .react-flow__handle { width: 9px; height: 9px; border: 2px solid white; background: var(--color-brand-500); }
 .react-flow__edge-path { stroke-width: 1.6; }
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@media print {
+    header, nav[data-mobile-bottom-nav], [data-pwa-install-banner], [data-notif-blocked-banner], [data-notif-default-banner], .no-print {
+        display: none !important;
+    }
+    body {
+        background: #ffffff !important;
+    }
+}

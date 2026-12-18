@@ -76,7 +76,11 @@ export default function InternalDashboard({ stats, teamLoad, stalled, recent, in
                     <div className="flex flex-col items-start gap-2 sm:items-end">
                         {hasBoth && (
                             <div className="inline-flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-semibold">
-                                {([['all', 'Semua'], ['work', 'Pekerjaan saya'], ['supervision', 'Pengawasan']] as const).map(([v, lbl]) => (
+                                {([
+                                    ['all', 'Semua'],
+                                    ['work', member ? `Pekerjaan saya (${member.totalTodo})` : 'Tim saya'],
+                                    ['supervision', supervision && supervision.kpis.stalled > 0 ? `Pengawasan (${supervision.kpis.stalled} tertahan)` : 'Pengawasan'],
+                                ] as const).map(([v, lbl]) => (
                                     <button
                                         key={v}
                                         type="button"
@@ -88,18 +92,20 @@ export default function InternalDashboard({ stats, teamLoad, stalled, recent, in
                                 ))}
                             </div>
                         )}
-                        <p className="flex flex-wrap gap-x-3 text-xs text-muted sm:text-sm">
-                            {[
-                                ['di Tim Verifikasi', stats.verifikasi, '/permohonan?tab=semua&status=verifikasi'],
-                                ['dikerjakan tim', stats.diproses, '/permohonan?tab=semua&status=diproses'],
-                                ['menunggu OPD', stats.jeda, '/permohonan?tab=semua&status=menunggu_opd'],
-                                ['selesai', stats.selesai, '/permohonan?tab=selesai'],
-                            ].map(([label, value, href]) => (
-                                <Link key={label as string} href={href as string} className="hover:text-brand-700 hover:underline">
-                                    <b className="font-bold tabular-nums text-ink">{value}</b> {label}
-                                </Link>
-                            ))}
-                        </p>
+                        {isAdmin && (
+                            <p className="flex flex-wrap gap-x-3 text-xs text-muted sm:text-sm">
+                                {[
+                                    ['di Tim Verifikasi', stats.verifikasi, '/permohonan?tab=semua&status=verifikasi'],
+                                    ['dikerjakan tim', stats.diproses, '/permohonan?tab=semua&status=diproses'],
+                                    ['menunggu OPD', stats.jeda, '/permohonan?tab=semua&status=menunggu_opd'],
+                                    ['selesai', stats.selesai, '/permohonan?tab=selesai'],
+                                ].map(([label, value, href]) => (
+                                    <Link key={label as string} href={href as string} className="hover:text-brand-700 hover:underline">
+                                        <b className="font-bold tabular-nums text-ink">{value}</b> {label}
+                                    </Link>
+                                ))}
+                            </p>
+                        )}
                     </div>
                 </div>
             )}
@@ -121,7 +127,7 @@ export default function InternalDashboard({ stats, teamLoad, stalled, recent, in
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
                     <div className="space-y-6">
                         <Card className="rounded-2xl border border-line shadow-none ring-0">
-                            <CardHeader title="Beban tim saat ini" description="Tahap aktif dan tahap yang akan datang per tim." />
+                            <CardHeader title="Beban tim saat ini" description="Langkah aktif dan langkah yang akan datang per tim." />
                             <div className="space-y-3 px-5 pb-5">
                                 {teamLoad.map((t) => (
                                     <div key={t.code} className="grid grid-cols-[minmax(0,220px)_1fr_auto] items-center gap-4">

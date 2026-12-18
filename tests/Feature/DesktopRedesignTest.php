@@ -128,7 +128,9 @@ class DesktopRedesignTest extends TestCase
         $reqSandi->timestamps = false;
         $reqSandi->forceFill(['updated_at' => now()->subDays(10)])->save();
         RequestPhase::create(['service_request_id' => $reqSandi->id, 'phase_key' => 'f1', 'name' => 'Fase 1', 'position' => 1, 'status' => 'active', 'opened_by' => 'submission']);
-        RequestStage::create(['service_request_id' => $reqSandi->id, 'phase_key' => 'f1', 'stage_key' => 'sandi_1', 'type' => 'team', 'team_id' => $sandi->id, 'name' => 'Audit Sandi', 'status' => 'in_progress', 'started_at' => now()->subDays(10)]);
+        $stageSandi = RequestStage::create(['service_request_id' => $reqSandi->id, 'phase_key' => 'f1', 'stage_key' => 'sandi_1', 'type' => 'team', 'team_id' => $sandi->id, 'name' => 'Audit Sandi', 'status' => 'in_progress', 'started_at' => now()->subDays(10)]);
+        $stageSandi->timestamps = false;
+        $stageSandi->forceFill(['updated_at' => now()->subDays(10)])->save();
 
         $afterSandiTik = SupervisorDashboard::for($kabidTik);
         $afterSandiSpbe = SupervisorDashboard::for($kabidSpbe);
@@ -152,7 +154,9 @@ class DesktopRedesignTest extends TestCase
         $reqTik->timestamps = false;
         $reqTik->forceFill(['updated_at' => now()->subDays(10)])->save();
         RequestPhase::create(['service_request_id' => $reqTik->id, 'phase_key' => 'f1', 'name' => 'Fase 1', 'position' => 1, 'status' => 'active', 'opened_by' => 'submission']);
-        RequestStage::create(['service_request_id' => $reqTik->id, 'phase_key' => 'f1', 'stage_key' => 'infra_1', 'type' => 'team', 'team_id' => $infraDep->id, 'name' => 'Deploy', 'status' => 'in_progress', 'started_at' => now()->subDays(10)]);
+        $stageTik = RequestStage::create(['service_request_id' => $reqTik->id, 'phase_key' => 'f1', 'stage_key' => 'infra_1', 'type' => 'team', 'team_id' => $infraDep->id, 'name' => 'Deploy', 'status' => 'in_progress', 'started_at' => now()->subDays(10)]);
+        $stageTik->timestamps = false;
+        $stageTik->forceFill(['updated_at' => now()->subDays(10)])->save();
 
         $afterTik = SupervisorDashboard::for($kabidTik);
         $this->assertSame($beforeTik['kpis']['running'] + 1, $afterTik['kpis']['running']);

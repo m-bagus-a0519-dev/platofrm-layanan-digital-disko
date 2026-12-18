@@ -104,16 +104,43 @@ class ApplyFormPresenter
         return collect($fields)->contains('type', 'catalog');
     }
 
-    /** Kartu katalog layanan untuk OPD. */
+    /** Katalog layanan untuk OPD (tanpa N+1 query; sertakan estimasi & urutan unggulan). */
     public static function catalog(): array
     {
-        return Service::where('is_active', true)->whereNotNull('active_version_id')->with('activeVersion')->orderBy('name')->get()->map(fn ($s) => [
-            'id' => $s->id, 'code' => $s->code, 'name' => $s->name, 'icon' => $s->icon, 'category' => $s->category, 'description' => $s->description,
-            'phases' => collect($s->activeVersion->definition['phases'])->map(fn ($p) => [
-                'name' => $p['name'],
-                'teams' => collect($p['stages'] ?? [])->map(fn ($st) => Team::where('code', $st['team'])->value('name'))->unique()->values(),
-            ]),
-            'emergency' => ($s->activeVersion->definition['verification_mode'] ?? 'manual') === 'auto',
-        ])->all();
+        $teamNames = Team::pluck('name', 'code');
+
+        return Service::where('is_active', true)
+            ->whereNotNull('active_version_id')
+            ->with('activeVersion')
+            ->orderByDesc('featured')
+            ->orderBy('featured_order')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Service $s) use ($teamNames) {
+                $def = $s->activeVersion->definition ?? [];
+                $phases = collect($def['phases'] ?? [])->map(fn ($p) => [
+                    'name' => $p['name'],
+                    'teams' => collect($p['stages'] ?? [])
+                        ->map(fn ($st) => $teamNames[$st['team']] ?? $st['team'])
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all(),
+                ])->values()->all();
+
+                return [
+                    'id' => $s->id,
+                    'code' => $s->code,
+                    'name' => $s->name,
+                    'icon' => $s->icon,
+                    'category' => $s->category,
+                    'description' => $s->description,
+                    'estimate_label' => $s->estimate_label,
+                    'is_fast' => (bool) $s->is_fast,
+                    'featured' => (bool) $s->featured,
+                    'phases' => $phases,
+                    'emergency' => ($def['verification_mode'] ?? 'manual') === 'auto',
+                ];
+            })->all();
     }
 }

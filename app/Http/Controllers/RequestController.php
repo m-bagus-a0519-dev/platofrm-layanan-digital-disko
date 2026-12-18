@@ -7,10 +7,12 @@ use App\Http\Requests\SubmitServiceRequest;
 use App\Models\Activity;
 use App\Models\Service;
 use App\Models\ServiceRequest;
+use App\Models\Team;
 use App\Support\Access;
 use App\Support\ApplyFormPresenter;
 use App\Support\RequestExport;
 use App\Support\RequestPresenter;
+use App\Support\StageStats;
 use App\Workflow\WorkflowEngine;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +25,7 @@ class RequestController extends Controller
     public function index(Request $request)
     {
         $u = $request->user();
-        $q = ServiceRequest::visibleTo($u)->with(['service', 'opd', 'phases', 'stages.team', 'version']);
+        $base = ServiceRequest::visibleTo($u);
         $defaultTab = match (true) {
             $u->role === Role::Opd => 'semua',
             $u->isWorker() => 'tindakan',
@@ -32,47 +34,120 @@ class RequestController extends Controller
             default => 'tindakan',
         };
         $tab = $request->input('tab', $defaultTab);
-        if ($tab === 'tindakan') {
-            if ($u->isWorker()) {
-                // Gabungan semua keanggotaan: tahap verifikasi (bila anggota Tim Verifikasi) dan tahap unit tempat ia anggota.
-                $q->whereHas('stages', fn ($s) => DashboardController::myWork($s, $u)->whereIn('status', ['ready', 'in_progress', 'waiting_opd', 'review']));
-            } elseif ($u->role === Role::Opd) {
-                $q->whereHas('cards', fn ($c) => $c->where('kind', 'request')->where('status', 'open'));
-            } else {
-                $q->whereNotIn('status', ServiceRequest::CLOSED);
+        $status = $request->input('status');
+        $sort = $request->input('sort', 'updated');
+        $teamId = $request->input('team');
+        $lingkup = $request->input('lingkup');
+
+        $applyTab = function ($query, string $t) use ($u, $status) {
+            if ($t === 'tindakan') {
+                if ($u->isWorker()) {
+                    $query->whereHas('stages', fn ($s) => DashboardController::myWork($s, $u)->whereIn('status', ['ready', 'in_progress', 'waiting_opd', 'review']));
+                } elseif ($u->role === Role::Opd) {
+                    $query->whereHas('cards', fn ($c) => $c->where('kind', 'request')->where('status', 'open'));
+                } else {
+                    $query->whereNotIn('status', ServiceRequest::CLOSED);
+                }
+            } elseif ($t === 'tim') {
+                $scopeIds = $u->teamScopeIds();
+                $query->whereNotIn('status', ServiceRequest::CLOSED)
+                    ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $scopeIds ?: [0])
+                        ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $scopeIds ?: [0])));
+            } elseif ($t === 'pengawasan') {
+                // Bila status=selesai dipilih dari kartu KPI Pengawas, tetap tampilkan yang selesai dalam lingkup.
+                if ($status !== 'selesai') {
+                    $query->whereNotIn('status', ServiceRequest::CLOSED);
+                }
+                if (! $u->hasAllTeamSupervision()) {
+                    $supIds = $u->supervisedTeamIds();
+                    $query->whereHas('stages', fn ($s) => $s->whereIn('team_id', $supIds ?: [0])
+                        ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $supIds ?: [0])));
+                }
+            } elseif ($t === 'berjalan') {
+                $query->whereNotIn('status', ServiceRequest::CLOSED);
+            } elseif ($t === 'selesai') {
+                $query->whereIn('status', ServiceRequest::CLOSED);
             }
-        } elseif ($tab === 'tim') {
-            $scopeIds = $u->teamScopeIds();
-            $q->whereNotIn('status', ServiceRequest::CLOSED)
-                ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $scopeIds ?: [0])
-                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $scopeIds ?: [0])));
-        } elseif ($tab === 'pengawasan') {
-            $q->whereNotIn('status', ServiceRequest::CLOSED);
-            if (! $u->hasAllTeamSupervision()) {
-                $supIds = $u->supervisedTeamIds();
-                $q->whereHas('stages', fn ($s) => $s->whereIn('team_id', $supIds ?: [0])
-                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $supIds ?: [0])));
-            }
-        } elseif ($tab === 'berjalan') {
-            $q->whereNotIn('status', ServiceRequest::CLOSED);
-        } elseif ($tab === 'selesai') {
-            $q->whereIn('status', ServiceRequest::CLOSED);
-        }
+
+            return $query;
+        };
+
+        $q = $applyTab((clone $base)->with(['service', 'opd', 'phases', 'stages.team', 'stages.assignee', 'version']), $tab);
+
         if ($s = $request->input('q')) {
-            $q->where(fn ($w) => $w->where('title', 'like', "%{$s}%")->orWhere('ticket_no', 'like', "%{$s}%"));
+            $q->where(fn ($w) => $w->where('title', 'like', "%{$s}%")
+                ->orWhere('ticket_no', 'like', "%{$s}%")
+                ->orWhereHas('opd', fn ($o) => $o->where('name', 'like', "%{$s}%")->orWhere('short', 'like', "%{$s}%")));
         }
-        if ($status = $request->input('status')) {
-            $status === 'menunggu_opd' ? ServiceRequest::scopeWaitingOpd($q) : $q->where('status', $status);
+        if ($status === 'menunggu_opd') {
+            ServiceRequest::scopeWaitingOpd($q);
+        } elseif ($status === 'berjalan') {
+            $q->whereNotIn('status', ServiceRequest::CLOSED);
+        } elseif ($status === 'tertahan') {
+            $stalledIds = (clone $q)
+                ->whereNotIn('status', ServiceRequest::CLOSED)
+                ->get()
+                ->filter(fn (ServiceRequest $r) => StageStats::isStalled($r))
+                ->pluck('id')
+                ->all();
+            $q->whereIn('id', $stalledIds ?: [0]);
+        } elseif ($status) {
+            $q->where('status', $status);
         }
         if ($svc = $request->input('service')) {
             $q->where('service_id', $svc);
         }
+        $activeTeamName = null;
+        if ($teamId && is_numeric($teamId)) {
+            $team = Team::with('children:id,parent_id')->find((int) $teamId);
+            if ($team) {
+                $activeTeamName = $team->name;
+                $tIds = array_merge([$team->id], $team->children->pluck('id')->all());
+                $q->whereHas('stages', fn ($s) => $s->whereIn('team_id', $tIds)
+                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $tIds)));
+            }
+        }
+        if ($lingkup && is_string($lingkup) && $lingkup !== 'all') {
+            $roots = Team::with('children:id,parent_id')->whereNull('parent_id')->where('bidang', $lingkup)->get();
+            $bIds = $roots->flatMap(fn (Team $t) => array_merge([$t->id], $t->children->pluck('id')->all()))->unique()->values()->all();
+            $q->whereHas('stages', fn ($s) => $s->whereIn('team_id', $bIds ?: [0])
+                ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $bIds ?: [0])));
+        }
+
+        if ($sort === 'oldest') {
+            $q->oldest('updated_at');
+        } elseif ($sort === 'newest') {
+            $q->latest('submitted_at');
+        } else {
+            $q->latest('updated_at');
+        }
+
+        $tabCounts = [
+            'tindakan' => $applyTab(clone $base, 'tindakan')->count(),
+            'tim' => ($u->isWorker() || $u->isCoordinator()) ? $applyTab(clone $base, 'tim')->count() : 0,
+            'pengawasan' => $u->isSupervisor() ? $applyTab(clone $base, 'pengawasan')->count() : 0,
+            'berjalan' => $u->role === Role::Opd ? $applyTab(clone $base, 'berjalan')->count() : 0,
+        ];
 
         return Inertia::render('Requests/Index', [
-            'requests' => $q->latest('updated_at')->paginate(15)->withQueryString()->through(fn ($r) => RequestPresenter::summary($r)),
-            'filters' => ['tab' => $tab, 'q' => $request->input('q'), 'status' => $request->input('status'), 'service' => $request->input('service')],
+            'requests' => $q->paginate(15)->withQueryString()->through(fn ($r) => RequestPresenter::summary($r, $u)),
+            'filters' => [
+                'tab' => $tab,
+                'q' => $request->input('q'),
+                'status' => $status,
+                'service' => $request->input('service'),
+                'team' => $teamId ? (string) $teamId : null,
+                'team_name' => $activeTeamName,
+                'lingkup' => $lingkup && $lingkup !== 'all' ? $lingkup : null,
+                'sort' => $sort,
+            ],
+            'tabCounts' => $tabCounts,
             'services' => Service::orderBy('name')->get(['id', 'name']),
-            'statuses' => ServiceRequest::STATUS_LABELS + ['menunggu_opd' => 'Menunggu OPD (semua)'],
+            'statuses' => ServiceRequest::STATUS_LABELS + [
+                'berjalan' => 'Semua berjalan',
+                'tertahan' => 'Tertahan (lewat batas)',
+                'menunggu_opd' => 'Menunggu OPD (semua)',
+            ],
         ]);
     }
 

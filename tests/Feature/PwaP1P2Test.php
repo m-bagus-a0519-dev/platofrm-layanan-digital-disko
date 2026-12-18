@@ -48,9 +48,9 @@ class PwaP1P2Test extends TestCase
 
         $this->assertArrayNotHasKey('orientation', $json);
         $this->assertSame('/', $json['id']);
-        $this->assertSame('/beranda?sumber=pwa', $json['start_url']);
+        $this->assertSame('/?sumber=pwa', $json['start_url']);
         $this->assertCount(2, $json['shortcuts']);
-        $this->assertSame('/layanan', $json['shortcuts'][0]['url']);
+        $this->assertSame('/?sumber=pwa', $json['shortcuts'][0]['url']);
         $this->assertSame('/permohonan', $json['shortcuts'][1]['url']);
 
         // Saat logo diunggah, ikon 192/512/maskable-512 dibuat ulang dari logo dan dipakai manifest.

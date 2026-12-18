@@ -35,7 +35,7 @@ class PwaAndOptimizationTest extends TestCase
         $res->assertJsonFragment([
             'id' => '/',
             'name' => config('portal.branding.name'),
-            'start_url' => '/beranda?sumber=pwa',
+            'start_url' => '/?sumber=pwa',
             'display' => 'standalone',
             'theme_color' => '#13213F',
         ]);

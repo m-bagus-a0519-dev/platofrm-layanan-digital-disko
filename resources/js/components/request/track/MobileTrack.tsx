@@ -66,7 +66,7 @@ export function MobileTrack({ model, selectedKey, onSelect }: Props) {
                     <span className="font-bold tabular-nums text-brand-700">{doneCount} dari {stepNodes.length} langkah ({pct}%)</span>
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/80">
-                    <div className="h-full rounded-full bg-[#0B5B46] transition-all" style={{ width: `${Math.max(pct, 4)}%` }} />
+                    <div className="h-full rounded-full bg-[#0B5B46] transition-all" style={{ width: `${pct === 0 ? 0 : Math.max(pct, 4)}%` }} />
                 </div>
             </div>
 

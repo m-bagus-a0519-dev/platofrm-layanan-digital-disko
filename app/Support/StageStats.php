@@ -140,25 +140,55 @@ final class StageStats
         return $default;
     }
 
-    /** Apakah permohonan sudah melewati batas tertahan langkah aktifnya. */
+    /**
+     * Apakah permohonan sudah melewati batas tertahan langkah aktifnya (docs/17 §1.3).
+     * Untuk cabang paralel: periksa SEMUA langkah aktif non-waiting_opd agar cabang macet
+     * tidak tertutup oleh cabang lain yang kebetulan sedang menunggu OPD.
+     */
     public static function isStalled(ServiceRequest $r): bool
     {
         if (in_array($r->status, array_merge(ServiceRequest::CLOSED, ['draft']), true)) {
             return false;
         }
-        $active = $r->relationLoaded('stages')
-            ? $r->stages->first(fn ($s) => $s->isActive())
-            : $r->stages()->whereIn('status', ['ready', 'in_progress', 'review'])->first();
+        $activeStages = $r->relationLoaded('stages')
+            ? $r->stages->filter(fn ($s) => $s->isActive())->values()
+            : $r->stages()->whereIn('status', ['ready', 'in_progress', 'waiting_opd', 'review'])->get();
 
-        // Tahap menunggu OPD tidak dihitung keterlambatan (docs/14 & docs/16).
-        if ($active && $active->status === 'waiting_opd') {
+        // Semua langkah aktif sedang menunggu OPD -> bukan keterlambatan tim.
+        $nonOpd = $activeStages->filter(fn ($s) => $s->status !== 'waiting_opd')->values();
+        if ($activeStages->isNotEmpty() && $nonOpd->isEmpty()) {
             return false;
         }
-        $limit = self::stallDaysFor($r, $active);
-        $cutoff = now()->subDays($limit);
-        $stageRef = $active?->updated_at;
-        $reqRef = $r->updated_at;
 
-        return ($stageRef !== null && $stageRef->lt($cutoff)) || ($reqRef !== null && $reqRef->lt($cutoff));
+        // Cek tiap langkah aktif tim: jika ada satu saja yang melewati batas tertahannya -> tertahan.
+        foreach ($nonOpd as $stage) {
+            $limit = self::stallDaysFor($r, $stage);
+            $cutoff = now()->subDays($limit);
+            if ($stage->updated_at !== null && $stage->updated_at->lt($cutoff)) {
+                return true;
+            }
+        }
+
+        // Fallback saat belum ada langkah aktif (mis. masa jeda tanpa waiting_opd): cek updated_at permohonan.
+        if ($nonOpd->isEmpty()) {
+            if ($r->status === 'jeda' || $r->status === 'perbaikan') {
+                return false;
+            }
+            $limit = self::stallDaysFor($r, null);
+
+            return $r->updated_at !== null && $r->updated_at->lt(now()->subDays($limit));
+        }
+
+        return false;
+    }
+
+    /** Ambil langkah aktif non-waiting_opd yang paling lama tidak bergerak pada permohonan ini. */
+    public static function mostStalledStage(ServiceRequest $r): ?RequestStage
+    {
+        $stages = $r->relationLoaded('stages')
+            ? $r->stages->filter(fn ($s) => $s->isActive() && $s->status !== 'waiting_opd')
+            : $r->stages()->whereIn('status', ['ready', 'in_progress', 'review'])->get();
+
+        return $stages->sortBy('updated_at')->first();
     }
 }

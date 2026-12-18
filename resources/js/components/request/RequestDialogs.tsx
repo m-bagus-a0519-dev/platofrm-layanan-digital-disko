@@ -47,8 +47,15 @@ const quickTemplates: Record<string, string[]> = {
 };
 
 /** Lembar bawah di HP / dialog di desktop untuk pertanyaan atau teguran ke tim (docs/14 §1). */
-export function InquiryDialog({ id, teams, onClose }: { id: number; teams: { id: number; name: string }[]; onClose: () => void }) {
-    const form = useForm({ kind: 'pertanyaan', team_id: teams[0]?.id ?? '', message: '' });
+export function InquiryDialog({ id, teams, onClose, defaultKind = 'pertanyaan', defaultTeamId }: {
+    id: number;
+    teams: { id: number; name: string }[];
+    onClose: () => void;
+    defaultKind?: 'pertanyaan' | 'teguran';
+    defaultTeamId?: number | null;
+}) {
+    const initialTeam = (defaultTeamId && teams.some((t) => t.id === defaultTeamId)) ? defaultTeamId : (teams[0]?.id ?? '');
+    const form = useForm({ kind: defaultKind, team_id: initialTeam, message: '' });
     const templates = quickTemplates[form.data.kind] ?? [];
     const submit = () => form.post(`/permohonan/${id}/pertanyaan`, { preserveScroll: true, onSuccess: onClose });
 
@@ -68,7 +75,7 @@ export function InquiryDialog({ id, teams, onClose }: { id: number; teams: { id:
             }
         >
             <div className="space-y-4">
-                <ChoiceGroup layout="grid" label="Jenis" value={form.data.kind} onChange={(v) => form.setData('kind', v)} options={kinds} />
+                <ChoiceGroup layout="grid" label="Jenis" value={form.data.kind} onChange={(v) => form.setData('kind', v as 'pertanyaan' | 'teguran')} options={kinds} />
                 <Field label="Untuk tim (otomatis pemegang langkah)">
                     <Select value={form.data.team_id} onChange={(e) => form.setData('team_id', Number(e.target.value))}>
                         {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}

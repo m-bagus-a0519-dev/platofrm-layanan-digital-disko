@@ -93,7 +93,7 @@ export function PwaStatusBars({ authenticated }: { authenticated: boolean }) {
                 <div
                     role="alert"
                     data-notif-blocked-banner
-                    className="fixed inset-x-3 top-[62px] z-40 mx-auto flex max-w-md items-center gap-2.5 rounded-2xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs text-[#8A1F1F] shadow-lift backdrop-blur md:inset-x-auto md:right-5 md:top-[72px] md:max-w-sm"
+                    className="fixed inset-x-3 bottom-[72px] z-40 mx-auto flex max-w-md items-center gap-2.5 rounded-2xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs text-[#8A1F1F] shadow-lift backdrop-blur md:inset-x-auto md:bottom-auto md:right-5 md:top-[72px] md:max-w-sm"
                 >
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FDECEC]">
                         <BellOff className="size-3.5 text-[#8A1F1F]" />
@@ -124,7 +124,7 @@ export function PwaStatusBars({ authenticated }: { authenticated: boolean }) {
             {showInstall && (
                 <div
                     data-pwa-install-banner
-                    className="fixed inset-x-3 top-[62px] z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-gold-300/80 bg-white/95 px-3 py-2 text-xs text-brand-950 shadow-lift backdrop-blur md:hidden"
+                    className="fixed inset-x-3 bottom-[72px] z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-gold-300/80 bg-white/95 px-3 py-2 text-xs text-brand-950 shadow-lift backdrop-blur md:hidden"
                 >
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-gold-100">
                         <Download className="size-3.5 text-brand-900" />
@@ -154,7 +154,7 @@ export function PwaStatusBars({ authenticated }: { authenticated: boolean }) {
             {showNotifDefault && (
                 <div
                     data-notif-default-banner
-                    className="fixed inset-x-3 top-[62px] z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-brand-200 bg-white/95 px-3 py-2 text-xs text-brand-900 shadow-lift backdrop-blur md:hidden"
+                    className="fixed inset-x-3 bottom-[72px] z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-brand-200 bg-white/95 px-3 py-2 text-xs text-brand-900 shadow-lift backdrop-blur md:hidden"
                 >
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50">
                         <Bell className="size-3.5 text-brand-700" />

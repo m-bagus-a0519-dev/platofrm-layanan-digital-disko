@@ -17,24 +17,42 @@ use App\Workflow\Definition;
  */
 class RequestPresenter
 {
-    public static function summary(ServiceRequest $r): array
+    public static function summary(ServiceRequest $r, ?User $u = null): array
     {
-        return [
+        $isOpd = $u?->role === Role::Opd;
+        $data = [
             'id' => $r->id,
             'ticket_no' => $r->ticket_no,
             'title' => $r->title,
             'status' => $r->status,
             'status_label' => $r->statusLabel(),
+            'is_emergency' => $r->verification_mode === 'auto',
+            'is_stalled' => StageStats::isStalled($r),
             'service' => ['id' => $r->service->id, 'name' => $r->service->name, 'icon' => $r->service->icon, 'code' => $r->service->code],
             'opd' => ['id' => $r->opd->id, 'name' => $r->opd->name, 'short' => $r->opd->short],
             'progress' => $r->progress(),
             'phase' => $r->phases->firstWhere('phase_key', $r->current_phase)?->name,
             'phase_count' => $r->phases->count(),
             'phase_position' => $r->phases->firstWhere('phase_key', $r->current_phase)?->position,
-            'active_stages' => $r->stages->filter->isActive()->map(fn ($s) => ['name' => $s->name, 'status' => $s->status, 'team' => $s->team->name, 'color' => $s->team->color])->values(),
+            'active_stages' => $r->stages->filter->isActive()->map(fn ($s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'status' => $s->status,
+                'team_id' => $s->team_id,
+                'team' => $s->team->name,
+                'color' => $s->team->color,
+                'assignee' => $isOpd ? null : ($s->relationLoaded('assignee') ? $s->assignee?->name : null),
+            ])->values(),
             'submitted_at' => $r->submitted_at?->toIso8601String(),
             'updated_at' => $r->updated_at?->toIso8601String(),
         ];
+
+        if ($u && ! $isOpd) {
+            $data['can_inquire'] = ! $r->isClosed() && Access::canInquire($u, $r);
+            $data['inquiry_teams'] = $data['can_inquire'] ? Access::inquirableTeamsFor($u, $r) : [];
+        }
+
+        return $data;
     }
 
     public static function detail(ServiceRequest $r, User $u): array

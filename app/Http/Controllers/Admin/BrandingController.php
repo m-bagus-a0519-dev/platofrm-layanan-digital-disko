@@ -87,7 +87,7 @@ class BrandingController extends Controller
             'name' => $name,
             'short_name' => $short,
             'description' => trim(($brand['subtitle'] ?? '').' — '.($brand['institution'] ?? ''), ' —'),
-            'start_url' => '/beranda?sumber=pwa',
+            'start_url' => '/?sumber=pwa',
             'scope' => '/',
             'display' => 'standalone',
             'background_color' => '#F4F6FA',
@@ -99,8 +99,8 @@ class BrandingController extends Controller
                 ['src' => $iconUrl('maskable-512', '/icons/icon-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
             'shortcuts' => [
-                ['name' => 'Ajukan layanan', 'short_name' => 'Ajukan', 'url' => '/layanan'],
-                ['name' => 'Antrean saya', 'short_name' => 'Antrean', 'url' => '/permohonan'],
+                ['name' => 'Beranda portal', 'short_name' => 'Beranda', 'url' => '/?sumber=pwa'],
+                ['name' => 'Daftar permohonan', 'short_name' => 'Permohonan', 'url' => '/permohonan'],
             ],
         ];
 

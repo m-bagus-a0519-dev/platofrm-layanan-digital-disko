@@ -1,10 +1,13 @@
 /**
- * Service Worker PWA Portal Layanan SPBE (aman untuk sesi Inertia/cookie):
+ * Service Worker PWA Portal Layanan SPBE (aman untuk sesi Inertia/cookie, docs/17 §5):
  * - Hanya menyimpan aset statis hasil build (/build/assets/*), ikon, dan /offline.html.
  * - Tidak pernah menyimpan halaman terautentikasi, respons X-Inertia JSON, atau berkas unduhan privat.
+ * - Pembersihan cache saat logout tetap mempertahankan/mengisi ulang /offline.html agar mode luring selalu ramah.
  */
-const CACHE_NAME = 'portal-spbe-static-v2';
+const CACHE_NAME = 'portal-spbe-static-v3';
 const PRECACHE = ['/offline.html', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+
+const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sedang luring</title></head><body style="font-family:system-ui,sans-serif;background:#f4f6fa;color:#16213a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px"><div style="max-width:360px;background:#fff;border:1px solid #e3e7ee;border-radius:16px;padding:24px;text-align:center"><h1 style="margin:0 0 8px;font-size:18px">Anda sedang luring</h1><p style="margin:0 0 16px;font-size:14px;color:#5b6478">Sambungkan internet untuk membuka Portal Layanan SPBE.</p><button onclick="location.reload()" style="width:100%;padding:12px;border:0;border-radius:12px;background:#13213f;color:#fff;font-weight:600;font-size:14px">Coba lagi</button></div></body></html>';
 
 self.addEventListener('install', (event) => {
     // Jangan skipWaiting otomatis: versi baru diaktifkan lewat tombol "Muat ulang" (docs/14 §6).
@@ -27,7 +30,11 @@ self.addEventListener('message', (event) => {
         self.skipWaiting();
     }
     if (event.data.type === 'CLEAR_CACHES') {
-        event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+        event.waitUntil(
+            caches.keys()
+                .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+                .then(() => caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE).catch(() => {}))),
+        );
     }
 });
 
@@ -62,10 +69,15 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Navigasi halaman: selalu jaringan dulu, jatuh ke /offline.html bila perangkat offline.
+    // Navigasi halaman: selalu jaringan dulu, jatuh ke /offline.html (atau fallback HTML) bila luring.
     if (req.mode === 'navigate') {
         event.respondWith(
-            fetch(req).catch(() => caches.match('/offline.html')),
+            fetch(req).catch(() =>
+                caches.match('/offline.html').then((res) => res || new Response(OFFLINE_FALLBACK_HTML, {
+                    status: 503,
+                    headers: { 'Content-Type': 'text/html; charset=UTF-8' },
+                })),
+            ),
         );
     }
 });

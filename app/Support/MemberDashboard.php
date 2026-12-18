@@ -58,8 +58,10 @@ final class MemberDashboard
 
         // Kartu sorotan "Tugas berikutnya": teguran pimpinan paling dulu, lalu langkah teratas di antrean.
         $nextTask = null;
+        $nextTaskKey = null;
         if ($inquiries->isNotEmpty()) {
             $q = $inquiries->first();
+            $nextTaskKey = 'inq-'.$q['id'];
             $nextTask = [
                 'kind' => 'inquiry',
                 'tag' => $q['kind'] === 'teguran' ? 'Teguran pimpinan' : 'Pertanyaan pimpinan',
@@ -70,6 +72,7 @@ final class MemberDashboard
             ];
         } elseif ($queue->isNotEmpty()) {
             $s = $queue->first();
+            $nextTaskKey = 'stage-'.$s['id'];
             $nextTask = [
                 'kind' => 'stage',
                 'tag' => $s['status'] === 'review' ? 'Tinjauan ulang' : ($s['status'] === 'ready' ? 'Siap dikerjakan' : ($s['mine'] ? 'Sedang Anda kerjakan' : 'Sedang dikerjakan tim')),
@@ -121,6 +124,7 @@ final class MemberDashboard
             'teams' => $u->memberships()->with('team')->where('role', 'anggota')->get()->pluck('team.name')->filter()->values()->all(),
             'totalTodo' => $inquiries->count() + $queue->count(),
             'nextTask' => $nextTask,
+            'nextTaskKey' => $nextTaskKey,
             'inquiries' => $inquiries->all(),
             'queue' => $queue->all(),
             'waitingOpd' => $waitingOpd->all(),
