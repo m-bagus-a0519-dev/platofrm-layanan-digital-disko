@@ -46,6 +46,13 @@ yang bisa diubah, tombol kirim.
 - `denied` → kartu berganti panduan membuka blokir (gembok/Info situs → Notifikasi → Izinkan) + tombol periksa ulang.
 - iOS: kartu di Safari berbunyi "Pasang dulu ke layar utama untuk menerima notifikasi"; permintaan izin hanya di mode
   terpasang (iOS 16.4+).
+- **Titik pengecekan** (selain beranda setiap kunjungan): layar sukses setelah **mengajukan permohonan**, setelah mengirim
+  formulir susulan/serah terima, setelah tim menyelesaikan langkah/bagian, dan pita kecil di detail permohonan yang
+  masih berjalan. Ajakan di layar sukses dibuat menonjol ("Permohonan terkirim. Aktifkan notifikasi agar Anda tahu saat
+  tim meminta data atau hasil akhir terbit.").
+- **Sinkron langganan setiap aplikasi dibuka**: bila izin `granted`, panggil `pushManager.getSubscription()`; bila tidak
+  ada/berbeda dari yang tercatat → `subscribe()` ulang tanpa bertanya dan kirim ke server; bila izin dicabut → hapus
+  langganan di server dan tampilkan kartu lagi.
 
 ## 4. Notifikasi push
 
@@ -60,6 +67,16 @@ yang bisa diubah, tombol kirim.
   - OPD: diminta data, berkas dikembalikan, giliran OPD (kotak OPD/serah terima), hasil akhir terbit.
   - Tim: langkah siap, ditunjuk, data dari OPD masuk, teguran/pertanyaan pimpinan, diminta tinjau ulang.
   - Pengawas: permohonan melewati batas tertahan (sekali per langkah), tim menjawab, ringkasan harian (opsional, mati bawaan).
+- **iOS tanpa pemasangan tidak bisa menerima push sama sekali** (batasan Apple: Web Push hanya untuk aplikasi di layar
+  utama, iOS 16.4+). Setelah terpasang, push tetap bekerja jangka panjang (tidak kedaluwarsa walau aplikasi lama tidak
+  dibuka) sampai ikon dihapus, notifikasi dimatikan di Pengaturan, atau langganan dicabut sistem (dipulihkan oleh sinkron
+  saat dibuka). Panduan pasang iPhone menyebut alasannya: "Di iPhone, notifikasi hanya bisa diterima bila Layanan SPBE
+  dipasang ke layar utama."
+- **Saluran cadangan email** untuk pengguna tanpa langganan push aktif, hanya kejadian penting (OPD: diminta data,
+  berkas dikembalikan, giliran OPD, hasil akhir; tim: langkah siap, teguran pimpinan). Isi sama minimalnya dengan push +
+  tautan masuk. Tidak dikirim bila ada langganan push aktif (hindari ganda). Butuh konfigurasi SMTP dinas.
+- **WhatsApp** (opsional, nanti): lewat WhatsApp Business API resmi sebagai modul (docs/08); butuh akun resmi, templat
+  pesan disetujui, dan biaya per pesan. Dibahas terpisah.
 - Badge ikon: `navigator.setAppBadge(n)` = jumlah "perlu tindakan" (Android, desktop, iOS 16.4+ terpasang).
 
 ## 5. iOS: aplikasi tidak "hilang" setelah dipasang
@@ -109,7 +126,7 @@ yang bisa diubah, tombol kirim.
 |---|---|
 | P1 | Bagian 6 (kecuali tata letak HP) + 2 + 3 tanpa push (kartu izin hanya mencatat status) + 5 |
 | P2 | Tata letak HP semua peran (bagian 1, 6) + perkiraan & batas tertahan (bagian 8) |
-| P3 | Notifikasi push + badge (bagian 4) + sesi perangkat (bagian 7) |
+| P3 | Notifikasi push + sinkron langganan + titik pengecekan + email cadangan + badge (bagian 3–4) + sesi perangkat (bagian 7) |
 
 Prasyarat produksi: **HTTPS wajib** (PWA dan push). Uji di perangkat nyata: Android Chrome, Samsung Internet,
 iPhone Safari (iOS 16.4+), WhatsApp in-app browser.
@@ -117,7 +134,7 @@ iPhone Safari (iOS 16.4+), WhatsApp in-app browser.
 ## 10. Uji
 
 - PHPUnit: manifest (tanpa `orientation`, ada `shortcuts`, ikon dari logo), rute langganan push (simpan, hapus, 410
-  menghapus), isi push tanpa data sensitif, batas tertahan per langkah, perkiraan dengan sampel kurang → tanpa tanggal,
+  menghapus), email cadangan hanya terkirim bila tidak ada langganan push aktif, isi push tanpa data sensitif, batas tertahan per langkah, perkiraan dengan sampel kurang → tanpa tanggal,
   perangkat dikeluarkan → sesi tidak berlaku.
 - Peramban (`tests/browser/smoke_p8.py` + skrip baru `pwa_hp.py`, viewport 390×844): tidak melebar, navigasi bawah tampil
   per peran, lembar ajakan pasang muncul lagi setelah muat ulang sesi baru, kartu notifikasi tampil saat izin `default`.
