@@ -9,6 +9,11 @@ class Result extends Model
 {
     protected $guarded = [];
 
+    public function request()
+    {
+        return $this->belongsTo(ServiceRequest::class, 'service_request_id');
+    }
+
     public function sender()
     {
         return $this->belongsTo(User::class, 'sent_by');

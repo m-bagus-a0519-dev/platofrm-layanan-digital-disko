@@ -10,8 +10,10 @@ use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\CoordinatorDashboard;
+use App\Support\MemberDashboard;
 use App\Support\RequestPresenter;
-use App\Support\SupervisionDashboard;
+use App\Support\SupervisorDashboard;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -101,7 +103,10 @@ class DashboardController extends Controller
 
         $counts = (clone $visible)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
 
-        $supervision = SupervisionDashboard::for($u, $loadByTeam);
+        $scopeFilter = $request->input('lingkup');
+        $member = MemberDashboard::for($u);
+        $coordinatorBoards = CoordinatorDashboard::for($u);
+        $supervisor = SupervisorDashboard::for($u, is_string($scopeFilter) ? $scopeFilter : null);
 
         return Inertia::render('Dashboard/Internal', [
             'stats' => [
@@ -111,17 +116,17 @@ class DashboardController extends Controller
                 'jeda' => ServiceRequest::scopeWaitingOpd(clone $visible)->count(),
                 'selesai' => (int) ($counts['selesai'] ?? 0),
             ],
-            'queue' => (clone $myStages)->whereIn('status', ['ready', 'in_progress', 'review'])->orderByRaw("case status when 'review' then 0 when 'ready' then 1 else 2 end")->limit(12)->get()->map($stageRow),
-            // Tahap yang menunggu jawaban atau perbaikan OPD keluar dari antrean aktif; waktunya dihitung sebagai waktu OPD.
-            'waitingOpd' => (clone $myStages)->where('status', 'waiting_opd')->limit(8)->get()->map($stageRow),
-            'upcoming' => (clone $myStages)->where('status', 'waiting')->limit(6)->get()->map($stageRow),
+            'queue' => $member['queue'] ?? [],
+            'waitingOpd' => $member['waitingOpd'] ?? [],
+            'upcoming' => $member['upcoming'] ?? [],
+            'coordination' => $this->coordination($u),
             'teamLoad' => $teamLoad,
             'stalled' => $stalled->map(fn ($r) => RequestPresenter::summary($r))->values(),
             'recent' => (clone $visible)->with($with)->latest('updated_at')->limit(6)->get()->map(fn ($r) => RequestPresenter::summary($r))->values(),
             'inquiries' => $inquiries,
-            // Bila punya lingkup pengawasan, pantauan koordinator digabung ke bagian Pengawasan (timnya ditandai "Tim Anda", tidak ganda).
-            'coordination' => $supervision ? [] : $this->coordination($u),
-            'supervision' => $supervision,
+            'member' => $member,
+            'coordinatorBoards' => $coordinatorBoards ?? [],
+            'supervision' => $supervisor,
             'stalledDays' => config('workflow.stalled_days'),
         ]);
     }

@@ -26,10 +26,37 @@ async def visit(pg, url, errs, viewport):
     over = await pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')
     return {'url': url, 'vp': viewport, 'status': resp.status if resp else None, 'errors': list(errs)[:3], 'overflow_px': over}
 
+async def check_guest(b, out):
+    """Halaman depan publik '/' untuk tamu: tanpa galat, tidak melebar di 1440/390, dialog Masuk & Ajukan terbuka."""
+    ctx = await b.new_context(viewport={'width': 1440, 'height': 900})
+    pg = await ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    for vp, size in (('desktop', (1440, 900)), ('ponsel', (390, 844))):
+        await pg.set_viewport_size({'width': size[0], 'height': size[1]})
+        r = await visit(pg, '/', errs, vp)
+        r['user'] = 'tamu'
+        out.append(r)
+        if vp == 'desktop' and r['status'] == 200:
+            errs.clear()
+            await pg.get_by_role('button', name='Masuk').first.click()
+            await pg.get_by_text('Masuk ke portal').wait_for(timeout=3000)
+            await pg.keyboard.press('Escape')
+            ajukan = pg.get_by_role('button', name='Ajukan').first
+            if await ajukan.count():
+                await ajukan.click()
+                await pg.get_by_text('Masuk untuk mengajukan').wait_for(timeout=3000)
+                await pg.keyboard.press('Escape')
+            if errs:
+                out.append({'url': '/ (dialog masuk)', 'vp': vp, 'status': 'dialog', 'errors': list(errs)[:3], 'overflow_px': 0, 'user': 'tamu'})
+    await ctx.close()
+
 async def main():
     out = []
     async with async_playwright() as p:
         b = await launch(p)
+        await check_guest(b, out)
         for i, u in enumerate(USERS):
             ctx, pg, errs = await login(b, u)
             urls = COMMON + EXTRA.get(u, []) + [f'/permohonan/{r}' for r in REQ]
@@ -46,6 +73,17 @@ async def main():
                         r = {'url': url, 'vp': vp, 'status': 'EXC', 'errors': [str(e)[:200]], 'overflow_px': 0}
                     r['user'] = u
                     out.append(r)
+                    # Menu admin menyempit dan tersimpan setelah muat ulang (docs/16 §10).
+                    if vp == 'desktop' and u == 'adminweb@spbe.test' and url == '/beranda' and r['status'] == 200:
+                        btn = pg.get_by_role('button', name='Sempitkan menu samping')
+                        if await btn.count():
+                            await btn.click()
+                            await pg.reload()
+                            await pg.wait_for_load_state('networkidle')
+                            if not await pg.get_by_role('button', name='Lebarkan menu samping').count():
+                                out.append({'url': '/beranda (menuSempit)', 'vp': vp, 'status': 'state', 'errors': ['menuSempit tidak tersimpan'], 'overflow_px': 0, 'user': u})
+                            else:
+                                await pg.get_by_role('button', name='Lebarkan menu samping').click()
                     # Detail permohonan: klik setiap langkah di diagram (desktop) dan pastikan tanpa galat.
                     if vp == 'desktop' and url.startswith('/permohonan/') and r['status'] == 200:
                         errs.clear()

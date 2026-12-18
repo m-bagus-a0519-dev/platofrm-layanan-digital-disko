@@ -1,6 +1,6 @@
 # Redesain desktop (17–18 Des 2026)
 
-Status: **rancangan disetujui, belum diterapkan.** Mockup: kanvas desain, halaman *Redesain desktop*
+Status: **diterapkan (18 Des 2026, bagian 1–9).** Mockup: kanvas desain, halaman *Redesain desktop*
 (Depan, DepanLogin, DepanAsisten, RdAnggota, RdKoordinator, RdPengawas, RdAdmin). Bergantung pada docs/13
 (lingkup pengawasan) untuk beranda pengawas. Tampilan HP (docs/14 P2) memakai komponen yang sama.
 

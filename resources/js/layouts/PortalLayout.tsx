@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { NotificationBell } from '@/components/Notifications';
 import { Logo, PageTitle } from '@/components/Brand';
+import { Slot } from '@/components/Slot';
 import { UserMenu } from '@/components/UserMenu';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
@@ -53,6 +54,7 @@ export default function PortalLayout({ title, active, children, hero }: { title:
                     {auth!.user.opd?.name} — {app.name}, {app.institution}
                 </footer>
             </div>
+            <Slot name="floating.assistant" />
         </>
     );
 }

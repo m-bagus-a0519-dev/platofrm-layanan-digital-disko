@@ -19,7 +19,8 @@ use App\Http\Controllers\StagePartController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
-// Logo portal: publik karena tampil di halaman masuk.
+// Logo portal & halaman depan publik (tamu melihat katalog, pengguna masuk diarahkan ke /beranda).
+Route::get('/', [AuthController::class, 'home']);
 Route::get('/branding/logo', [BrandingController::class, 'logo']);
 Route::get('/manifest.webmanifest', [BrandingController::class, 'manifest']);
 
@@ -32,7 +33,6 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->post('/ganti-akun-demo', [AuthController::class, 'demo']);
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/beranda');
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/beranda', DashboardController::class);
 

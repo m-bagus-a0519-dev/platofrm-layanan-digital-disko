@@ -46,5 +46,8 @@ class AiServiceProvider extends ModuleServiceProvider
                 'title' => 'Berisi daftar tim dan tugas tim terkini. Tempel ke AI, lalu impor JSON hasilnya ke draf.',
             ];
         });
+
+        // Asisten AI mengambang di pojok kanan bawah (publik & internal), hanya tampil bila sakelar modul_ai aktif.
+        $this->slot('floating.assistant', 'modul::ai/AssistantWidget', fn (): array => []);
     }
 }

@@ -85,7 +85,9 @@ class ServiceBuilderController extends Controller
                 'definition.phases.*.service_cards.*.title' => 'required|string|max:200'];
         $d = $request->validate([
             'definition' => 'required|array', 'layout' => 'nullable|array',
-            'service.name' => 'required|string|max:200', 'service.description' => 'nullable|string|max:2000', 'service.category' => 'nullable|string|max:60', 'service.icon' => 'nullable|string|max:40',
+            'service.name' => 'required|string|max:200', 'service.description' => 'nullable|string|max:2000',
+            'service.estimate_label' => 'nullable|string|max:60',
+            'service.category' => 'nullable|string|max:60', 'service.icon' => 'nullable|string|max:40',
         ] + $rules, $messages, $names);
         $service->update($d['service']);
         // Definisi disimpan utuh dari input: validated() hanya memuat kunci yang punya aturan (lihat temuan B-2).

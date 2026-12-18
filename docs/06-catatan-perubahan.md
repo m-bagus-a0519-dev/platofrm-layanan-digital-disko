@@ -2,6 +2,22 @@
 
 Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
 
+## 2026-12-18 — Redesain desktop (`docs/16`, bagian 1–9)
+
+**Di mana:** halaman depan publik (`/`), dialog masuk (`/login`), navigasi semua peran, beranda anggota/koordinator/pengawas (`/beranda`), dan modul AI (`modul_ai`).
+
+- **Arah visual:** palet navy `#13213F`, emas `#F2B33D`, latar `#F4F6FA`, garis `#E3E7EE`, huruf Plus Jakarta Sans, dan pola `Tapis` dengan `useId` agar aman dipakai berulang.
+- **Halaman depan publik (`/`):** bilah atas publik, hero dengan ilustrasi perjalanan permohonan beranimasi (`JourneyIllustration`, menghormati `prefers-reduced-motion`), pita emas, daftar layanan aktif per kategori dari katalog (termasuk kolom opsional `services.estimate_label`), Cara kerja 4 langkah bertapis, dan footer dari Identitas portal. Pengguna yang sudah masuk diarahkan ke `/beranda`.
+- **Login sebagai dialog (`LoginDialog`):** terbuka dari tombol **Masuk** maupun **Ajukan** pada layanan tertentu (mengarahkan ke formulir layanan lewat `intended` setelah masuk; peran internal tetap diarahkan ke `/beranda`). `/login` membuka halaman depan dengan dialog langsung terbuka.
+- **Navigasi per peran:** bilah atas navy bertapis (`TopNav`, tanpa kotak cari) untuk anggota tim, koordinator, dan pengawas/pimpinan; menu samping yang bisa disempitkan (`248px` ↔ `72px`, tersimpan di `localStorage` kunci `menuSempit`) untuk admin website dan superadmin.
+- **Beranda per peran:**
+  - Anggota tim (`MemberDashboard` + `MemberHome`): kartu sorotan tapis "Tugas berikutnya", antrean berlabel + kotak cari klien, Menunggu pihak lain & Akan datang, Minggu ini, Kontribusi bulan ini, dan slot `dashboard.member.aside`.
+  - Koordinator (`CoordinatorDashboard` + `CoordinatorBoard`): Papan Tim 4 kolom (Siap dikerjakan, Sedang dikerjakan, Menunggu OPD, Perlu keputusan Anda), kotak cari klien, Beban anggota (oranye bila ≥4 langkah), Waktu penyelesaian 30 hari tanpa waktu OPD, dan slot `dashboard.coordinator.aside`.
+  - Pengawas (`SupervisorDashboard` + `SupervisorHome`): Ringkasan layanan SPBE dengan pemilih lingkup, 4 kartu KPI, Perlu perhatian Anda + tombol Tegur tim, grafik Permohonan masuk 8 minggu & Beban per tim, Pertanyaan/teguran, Layanan terbanyak 30 hari, Hasil akhir terbaru, dan slot `dashboard.supervisor.*` (hanya tampil bila ada modul terdaftar). Semua angka dihitung server dalam lingkup `docs/13`.
+- **Asisten AI & Panduan AI (`modules/Ai`):** tombol mengambang "Tanya asisten" (`AssistantWidget`, slot `floating.assistant`, tampil hanya saat sakelar `modul_ai` aktif) dan pembaruan `AiGuide` ke istilah model baru (tugas tim, kebutuhan, hasil kerja, kotak OPD).
+
+**Berkas:** `resources/js/pages/Public/Home.tsx`, `resources/js/components/public/{JourneyIllustration,LoginDialog}.tsx`, `resources/js/layouts/TopNav.tsx`, `app/Support/{MemberDashboard,CoordinatorDashboard,SupervisorDashboard}.php`, `resources/js/components/dashboard/{MemberHome,CoordinatorBoard,SupervisorHome}.tsx`, `modules/Ai/resources/js/slots/AssistantWidget.tsx`, `tests/Feature/DesktopRedesignTest.php`.
+
 ## 2026-12-18 — Lingkup pengawasan dan peran ganda (`docs/13`)
 
 **Di mana:** halaman Tim (`/tim`), Akun pengguna (`/admin/pengguna`), Beranda internal (`/beranda`), Daftar permohonan (`/permohonan`), dan Detail permohonan (`/permohonan/{id}`).

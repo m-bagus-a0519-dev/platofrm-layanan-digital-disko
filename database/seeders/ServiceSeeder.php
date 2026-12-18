@@ -186,9 +186,13 @@ class ServiceSeeder extends Seeder
         return DocumentTemplate::where('original_name', $file)->value('id');
     }
 
-    private function service(string $code, string $name, string $category, string $icon, string $desc, array $definition, bool $publish = true): void
+    private function service(string $code, string $name, string $category, string $icon, string $desc, array $definition, bool $publish = true, ?string $estimate = null): void
     {
-        $s = Service::create(['code' => $code, 'name' => $name, 'category' => $category, 'icon' => $icon, 'description' => $desc, 'is_active' => $publish]);
+        $estimates = ['APP' => '± 5–10 hari kerja', 'SUB' => '± 2 hari kerja', 'DATA' => '± 3 hari kerja', 'INS' => 'Respon < 24 jam', 'UKT' => '± 5 hari kerja'];
+        $s = Service::create([
+            'code' => $code, 'name' => $name, 'category' => $category, 'icon' => $icon,
+            'description' => $desc, 'estimate_label' => $estimate ?? ($estimates[$code] ?? null), 'is_active' => $publish,
+        ]);
         $v = ServiceVersion::create([
             'service_id' => $s->id, 'number' => 1, 'status' => $publish ? 'published' : 'draft',
             'definition' => $definition, 'published_at' => $publish ? now() : null,

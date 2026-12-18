@@ -8,36 +8,57 @@
 @theme {
     --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
-    /* Biru tua (navy) Diskominfotik + emas siger Lampung */
-    --color-brand-50: #eef3ff;
-    --color-brand-100: #dbe5ff;
-    --color-brand-200: #bccdff;
-    --color-brand-300: #8eaaff;
-    --color-brand-400: #5b7dfa;
-    --color-brand-500: #3557ee;
-    --color-brand-600: #2440d6;
-    --color-brand-700: #1f33ad;
-    --color-brand-800: #1b2c87;
-    --color-brand-900: #14306b;
-    --color-brand-950: #0b1a3d;
+    /* Biru tua (navy #13213F) Diskominfotik + emas tapis Lampung (#F2B33D) */
+    --color-brand-50: #e7eefb;
+    --color-brand-100: #d3e0f7;
+    --color-brand-200: #abc3ef;
+    --color-brand-300: #7ea1e3;
+    --color-brand-400: #4c78d1;
+    --color-brand-500: #2c55b0;
+    --color-brand-600: #1f3e85;
+    --color-brand-700: #1b346f;
+    --color-brand-800: #172b58;
+    --color-brand-900: #13213f;
+    --color-brand-950: #0c162b;
 
     --color-gold-50: #fff9eb;
-    --color-gold-100: #feefc7;
-    --color-gold-200: #fddc8a;
-    --color-gold-300: #fbc54d;
-    --color-gold-400: #f5b83d;
-    --color-gold-500: #e8961a;
-    --color-gold-600: #cd7113;
+    --color-gold-100: #fcf1dc;
+    --color-gold-200: #f9dc9e;
+    --color-gold-300: #f6c76b;
+    --color-gold-400: #f2b33d;
+    --color-gold-500: #dd961b;
+    --color-gold-600: #b87410;
 
-    --color-canvas: #f5f6fa;
+    --color-canvas: #f4f6fa;
+    --color-line: #e3e7ee;
+    --color-ink: #16213a;
+    --color-muted: #5b6478;
     --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
-    --shadow-lift: 0 4px 16px -4px rgb(16 24 40 / 0.10), 0 2px 6px -2px rgb(16 24 40 / 0.06);
+    --shadow-lift: 0 8px 28px -6px rgb(19 33 63 / 0.16), 0 2px 8px -2px rgb(19 33 63 / 0.08);
 }
 
 @layer base {
-    html { -webkit-font-smoothing: antialiased; }
-    body { @apply bg-canvas text-slate-800; font-feature-settings: 'ss01'; }
-    ::selection { @apply bg-brand-200 text-brand-950; }
+    html { -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+    body { @apply bg-canvas text-ink; font-feature-settings: 'ss01'; }
+    ::selection { @apply bg-gold-200 text-brand-950; }
+}
+
+@keyframes journey-travel {
+    0% { offset-distance: 0%; }
+    100% { offset-distance: 100%; }
+}
+
+.journey-dot {
+    offset-rotate: 0deg;
+    animation: journey-travel 6s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .journey-dot {
+        animation: none;
+        offset-distance: 50%;
+    }
 }
 
 @utility scrollbar-thin {

@@ -4,17 +4,45 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\Activity;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
-/** Masuk, keluar, dan login cepat akun demo (hanya bila config portal.demo_login aktif). */
+/** Halaman depan publik, masuk lewat dialog, keluar, dan login cepat akun demo (hanya bila config portal.demo_login aktif). */
 class AuthController extends Controller
 {
-    public function show()
+    /** Halaman depan publik "/" untuk tamu; pengguna yang sudah masuk langsung ke /beranda. */
+    public function home(Request $request)
     {
-        return Inertia::render('Auth/Login', ['demoAccounts' => self::demoAccounts()]);
+        if (Auth::check()) {
+            return redirect('/beranda');
+        }
+
+        return $this->renderPublic($request, false);
+    }
+
+    /** Rute /login tetap ada (tautan langsung, sesi habis, PWA) dan menampilkan halaman depan dengan dialog terbuka. */
+    public function show(Request $request)
+    {
+        return $this->renderPublic($request, true);
+    }
+
+    private function renderPublic(Request $request, bool $openLogin)
+    {
+        $services = Service::where('is_active', true)
+            ->whereNotNull('active_version_id')
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'icon', 'category', 'description', 'estimate_label']);
+
+        return Inertia::render('Public/Home', [
+            'services' => $services,
+            'demoAccounts' => self::demoAccounts(),
+            'openLogin' => $openLogin,
+            'intended' => $this->safeIntended($request->session()->get('url.intended')),
+        ]);
     }
 
     /** Akun demo untuk masuk cepat dan pengalih akun (hanya bila PORTAL_DEMO_LOGIN aktif), dikelompokkan menurut pekerjaannya. */
@@ -40,14 +68,21 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
-        $data = $request->validate(['email' => 'required|email', 'password' => 'required']);
+        $data = $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+            'intended' => 'nullable|string|max:300',
+        ]);
+        $intended = $this->safeIntended($data['intended'] ?? null);
+        unset($data['intended']);
+
         if (! Auth::attempt($data + ['is_active' => true], $request->boolean('remember'))) {
             return back()->withErrors(['email' => 'Email atau kata sandi salah.']);
         }
         $request->session()->regenerate();
         Activity::log(null, 'login', Auth::user()->name.' masuk.', true);
 
-        return redirect()->intended('/beranda');
+        return $this->redirectAfterLogin($request, Auth::user(), $intended);
     }
 
     /** Login cepat akun demo. Hanya aktif bila config portal.demo_login = true. */
@@ -55,13 +90,47 @@ class AuthController extends Controller
     {
         abort_unless(config('portal.demo_login'), 404);
         $user = User::where('email', $request->input('email'))->where('is_active', true)->firstOrFail();
+        $intended = $this->safeIntended($request->input('intended'));
         if (Auth::check()) {
             Activity::log(null, 'demo_switch', Auth::user()->name." berganti akun demo ke {$user->name}.", true);
         }
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect('/beranda');
+        return $this->redirectAfterLogin($request, $user, $intended);
+    }
+
+    /** Hanya terima path internal yang aman (dimulai satu garis miring, tanpa host/skema luar). */
+    private function safeIntended(mixed $url): ?string
+    {
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+        $trimmed = trim($url);
+        if (! str_starts_with($trimmed, '/') || str_starts_with($trimmed, '//')) {
+            return null;
+        }
+        $parts = parse_url($trimmed);
+        if (! is_array($parts) || isset($parts['scheme']) || isset($parts['host'])) {
+            return null;
+        }
+        $path = $parts['path'] ?? null;
+        if (! is_string($path) || ! str_starts_with($path, '/')) {
+            return null;
+        }
+
+        return isset($parts['query']) ? "{$path}?{$parts['query']}" : $path;
+    }
+
+    private function redirectAfterLogin(Request $request, User $user, ?string $intended)
+    {
+        $target = $intended ?? $this->safeIntended($request->session()->pull('url.intended'));
+        // Rute /layanan/... khusus operator OPD; peran internal tetap diarahkan ke /beranda agar tidak 403.
+        if ($target && str_starts_with($target, '/layanan') && $user->role !== Role::Opd) {
+            $target = null;
+        }
+
+        return redirect($target ?: '/beranda');
     }
 
     public function logout(Request $request)
