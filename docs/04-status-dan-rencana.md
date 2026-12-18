@@ -98,3 +98,12 @@
 ## Pembekuan fitur (sejak 15 Des)
 
 Tidak ada fitur baru sampai 3–5 layanan nyata (disarankan: Subdomain, PSE, satu layanan aplikasi, satu layanan sederhana satu fase) dijalankan dan diuji pengguna. Fitur beku dinyalakan lagi lewat Pengaturan → Sakelar fitur hanya bila layanan nyata membutuhkannya.
+
+
+## Urutan kerja berikutnya (18 Des)
+
+1. docs/13 — lingkup pengawasan dan peran ganda.
+2. docs/16 — redesain desktop (halaman depan publik, login sebagai dialog, bilah atas per peran, beranda anggota/koordinator/pengawas, menu admin bisa disempitkan, asisten AI di pojok).
+3. docs/14 P1 + P2 — PWA dasar (ajakan pasang, izin notifikasi, iOS) dan tata letak HP per peran.
+4. docs/14 P3 — push, email cadangan, sesi perangkat (menunggu akses SMTP dinas dan konfirmasi sesi 30 hari).
+5. Menunggu: docs/08 M2–M3, docs/15 (opsional).
