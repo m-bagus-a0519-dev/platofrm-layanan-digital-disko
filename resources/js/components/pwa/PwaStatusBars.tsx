@@ -98,9 +98,9 @@ export function PwaStatusBars({ authenticated }: { authenticated: boolean }) {
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FDECEC]">
                         <BellOff className="size-3.5 text-[#8A1F1F]" />
                     </span>
-                    <div className="min-w-0 flex-1 leading-tight">
+                    <div className="min-w-0 flex-1 leading-snug">
                         <p className="font-bold">Notifikasi diblokir</p>
-                        <p className="mt-0.5 truncate text-[11px] text-[#8A1F1F]/80">Aktifkan untuk memantau progres permohonan Anda</p>
+                        <p className="mt-0.5 text-[11px] text-[#8A1F1F]/80">Aktifkan untuk memantau progres permohonan Anda</p>
                     </div>
                     <button
                         type="button"
