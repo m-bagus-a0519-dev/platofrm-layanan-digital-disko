@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\Activity;
 use App\Models\Service;
 use App\Models\User;
+use App\Support\FeaturedServices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -33,12 +34,16 @@ class AuthController extends Controller
     {
         $services = Service::where('is_active', true)
             ->whereNotNull('active_version_id')
+            ->orderByDesc('featured')
+            ->orderBy('featured_order')
             ->orderBy('category')
             ->orderBy('name')
-            ->get(['id', 'code', 'name', 'icon', 'category', 'description', 'estimate_label']);
+            ->get(['id', 'code', 'name', 'icon', 'category', 'description', 'estimate_label', 'featured', 'featured_order', 'is_fast']);
 
         return Inertia::render('Public/Home', [
             'services' => $services,
+            'featured' => FeaturedServices::list(6),
+            'featuredSettings' => FeaturedServices::settings(),
             'demoAccounts' => self::demoAccounts(),
             'openLogin' => $openLogin,
             'intended' => $this->safeIntended($request->session()->get('url.intended')),

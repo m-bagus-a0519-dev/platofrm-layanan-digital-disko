@@ -178,4 +178,61 @@ class DesktopRedesignTest extends TestCase
         $coordRes = $this->actingAs($this->user('koordinator.infra@spbe.test'))->get('/beranda')->assertOk();
         $this->assertNotEmpty($coordRes->viewData('page')['props']['coordinatorBoards']);
     }
+
+    public function test_layanan_unggulan_urutan_admin_opsional_fallback_populer_dan_terakhir_diajukan_opd(): void
+    {
+        $admin = $this->user('adminweb@spbe.test');
+        $active = Service::where('is_active', true)->whereNotNull('active_version_id')->orderBy('id')->get();
+        $this->assertGreaterThanOrEqual(2, $active->count());
+
+        // Kosong (belum ada featured) + fallback default 'popular' → tetap mengembalikan maksimal 6 layanan terpopuler.
+        $fallbackList = \App\Support\FeaturedServices::list(6);
+        $this->assertNotEmpty($fallbackList);
+        $this->assertLessThanOrEqual(6, $fallbackList->count());
+
+        // Admin mengatur urutan khusus, menandai layanan cepat, dan mematikan tampilan di desktop (opsional).
+        $first = $active[1];
+        $second = $active[0];
+        $payload = $active->values()->map(fn (Service $s, int $i) => [
+            'id' => $s->id,
+            'featured' => in_array($s->id, [$first->id, $second->id], true),
+            'featured_order' => $s->id === $first->id ? 1 : ($s->id === $second->id ? 2 : $i + 10),
+            'estimate_label' => $s->id === $first->id ? '± 1 hari kerja' : $s->estimate_label,
+            'is_fast' => $s->id === $first->id,
+        ])->all();
+
+        $this->actingAs($admin)->put('/penyusun/unggulan', [
+            'show_desktop' => false,
+            'show_mobile' => true,
+            'fallback' => 'popular',
+            'services' => $payload,
+        ])->assertRedirect();
+
+        $ordered = \App\Support\FeaturedServices::list(6);
+        $this->assertSame([$first->code, $second->code], $ordered->pluck('code')->all());
+        $this->assertTrue($ordered[0]->is_fast);
+        $this->assertSame('± 1 hari kerja', $ordered[0]->estimate_label);
+
+        // Opsi tampil desktop = false & HP = true tercermin di halaman depan publik (sebagai tamu).
+        $this->post('/logout');
+        $pub = $this->get('/')->assertOk()->viewData('page')['props'];
+        $this->assertFalse($pub['featuredSettings']['show_desktop']);
+        $this->assertTrue($pub['featuredSettings']['show_mobile']);
+
+        // "Terakhir Anda ajukan" hanya menampilkan layanan OPD tersebut (tidak bocor antar OPD).
+        $bkd = $this->user('opd.bkd@spbe.test');
+        $bappeda = $this->user('opd.bappeda@spbe.test');
+        ServiceRequest::where('opd_id', $bappeda->opd_id)->delete();
+        ServiceRequest::create([
+            'ticket_no' => 'BKD-LAST', 'service_id' => $first->id, 'service_version_id' => $first->active_version_id,
+            'opd_id' => $bkd->opd_id, 'user_id' => $bkd->id, 'title' => 'Pengajuan Terakhir BKD',
+            'status' => 'diproses', 'current_phase' => 'f1', 'submitted_at' => now()->addMinute(),
+        ]);
+
+        $bkdHome = $this->actingAs($bkd)->get('/beranda')->assertOk()->viewData('page')['props'];
+        $this->assertSame($first->code, $bkdHome['lastRequested']['code']);
+
+        $bappedaHome = $this->actingAs($bappeda)->get('/beranda')->assertOk()->viewData('page')['props'];
+        $this->assertNull($bappedaHome['lastRequested']);
+    }
 }

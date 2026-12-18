@@ -2,6 +2,15 @@
 
 Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
 
+## 2026-12-18 — Revisi tampilan HP, Layanan unggulan opsional, & desain login mobile (`docs/14` & `docs/16` revisi 18 Des)
+
+**Di mana:** `/penyusun/unggulan` (admin), `/` (publik desktop & HP), `/beranda` (OPD desktop & HP), dialog masuk (`LoginDialog`), dan pita status PWA (`PwaStatusBars`).
+
+- **Layanan unggulan opsional (`FeaturedServices`, `FeaturedServiceController`, `Services/Featured.tsx`):** menu baru **Katalog → Layanan unggulan** bagi admin website & superadmin untuk mengatur urutan layanan unggulan (seret atau tombol panah), perkiraan lama (`estimate_label`), tanda cepat ⚡ (`is_fast`), fallback bila kosong (`popular` 90 hari / `category`), melihat kolom *Diajukan 90 hari*, serta **opsi terpisah** menyalakan/mematikan tampilan layanan unggulan di desktop maupun di web mobile (HP).
+- **Revisi tampilan HP (≤768px):** menu atas disembunyikan untuk semua peran (karena navigasi bawah sudah ada); hanya **satu pita peringatan** satu baris pada satu waktu dengan prioritas notifikasi diblokir > belum dipasang > notifikasi belum aktif (pakai `pt-safe`).
+- **Halaman depan publik & Beranda OPD di HP:** tanpa hero besar, ilustrasi alur, maupun Cara kerja; layar pertama langsung memuat pencarian + ubin bergambar 2 kolom Layanan unggulan (bila diaktifkan admin) + kategori geser horizontal; beranda OPD menambah baris *"Terakhir Anda ajukan"* khusus OPD tersebut dan ikon cari cepat di bilah atas HP.
+- **Desain login web mobile:** dialog masuk diperindah dengan kepala navy bermotif Tapis emas, `BrandMark`, input berikon + tombol intip kata sandi, dan akordeon akun demo lokal yang rapi.
+
 ## 2026-12-18 — PWA sesi P1 & P2: ajakan pasang intens, izin notifikasi, tata letak HP, perkiraan & batas tertahan (`docs/14`)
 
 **Di mana:** seluruh halaman di HP (≤768px), manifest (`/manifest.webmanifest`), Service Worker (`/sw.js`), beranda semua peran, dan detail permohonan.

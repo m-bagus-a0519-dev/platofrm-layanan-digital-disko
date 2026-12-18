@@ -50,6 +50,16 @@ async def check_guest(b, out):
                 await pg.keyboard.press('Escape')
             if errs:
                 out.append({'url': '/ (dialog masuk)', 'vp': vp, 'status': 'dialog', 'errors': list(errs)[:3], 'overflow_px': 0, 'user': 'tamu'})
+        if vp == 'ponsel' and r['status'] == 200:
+            # Di HP (390px): tidak ada Cara kerja; ketuk ubin unggulan membuka dialog masuk (docs/16 §10).
+            cara_kerja_vis = await pg.locator('#cara-kerja').is_visible()
+            tile = pg.locator('[data-featured-tile]').first
+            if cara_kerja_vis:
+                out.append({'url': '/ (hp cara kerja)', 'vp': vp, 'status': 'layout', 'errors': ['Cara kerja tampil di HP'], 'overflow_px': 0, 'user': 'tamu'})
+            if await tile.count() and await tile.is_visible():
+                await tile.click()
+                await pg.get_by_text('Masuk untuk mengajukan').wait_for(timeout=3000)
+                await pg.keyboard.press('Escape')
     await ctx.close()
 
 async def main():

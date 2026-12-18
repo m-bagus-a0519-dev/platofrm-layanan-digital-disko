@@ -147,7 +147,7 @@ export default function AppLayout({ title, active, children, wide }: { title: st
                     <NotificationBell />
                 </header>
                 <main className={cn('mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>
-                    {['penyusun', 'paket', 'pengguna', 'sakelar', 'identitas', 'audit'].includes(active ?? '') && (
+                    {['penyusun', 'unggulan', 'paket', 'pengguna', 'sakelar', 'identitas', 'audit'].includes(active ?? '') && (
                         <div className="mb-4 rounded-xl border border-amber-200 bg-[#FCF1DC] px-4 py-2.5 text-xs text-[#7A4A06] md:hidden">
                             Halaman penyusun layanan, tugas tim, dan administrasi lebih nyaman dibuka di komputer.
                         </div>

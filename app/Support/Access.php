@@ -153,6 +153,7 @@ class Access
         }
         if (self::canBuildServices($u)) {
             $items[] = ['key' => 'penyusun', 'label' => 'Penyusun layanan', 'href' => '/penyusun', 'icon' => 'workflow', 'group' => 'Katalog'];
+            $items[] = ['key' => 'unggulan', 'label' => 'Layanan unggulan', 'href' => '/penyusun/unggulan', 'icon' => 'sparkles', 'group' => 'Katalog'];
         }
         if ($u->isSuperadmin() || $r === Role::AdminWeb) {
             $items[] = ['key' => 'pengguna', 'label' => 'Akun pengguna', 'href' => '/admin/pengguna', 'icon' => 'user-cog', 'group' => 'Sistem'];

@@ -11,6 +11,7 @@ use App\Models\ServiceRequest;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\CoordinatorDashboard;
+use App\Support\FeaturedServices;
 use App\Support\MemberDashboard;
 use App\Support\RequestPresenter;
 use App\Support\SupervisorDashboard;
@@ -46,7 +47,10 @@ class DashboardController extends Controller
                 ])->values(),
                 'recent' => $requests->take(6)->map(fn ($r) => RequestPresenter::summary($r))->values(),
                 'announcements' => $this->opdAnnouncements($u),
-                'services' => Service::where('is_active', true)->whereNotNull('active_version_id')->get(['id', 'code', 'name', 'icon', 'category', 'description']),
+                'services' => Service::where('is_active', true)->whereNotNull('active_version_id')->orderByDesc('featured')->orderBy('featured_order')->orderBy('name')->get(['id', 'code', 'name', 'icon', 'category', 'description', 'estimate_label', 'is_fast']),
+                'featured' => FeaturedServices::list(6),
+                'featuredSettings' => FeaturedServices::settings(),
+                'lastRequested' => FeaturedServices::lastRequestedByOpd($u->opd_id),
             ]);
         }
 

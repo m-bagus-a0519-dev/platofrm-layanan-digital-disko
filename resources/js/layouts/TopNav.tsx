@@ -56,24 +56,6 @@ export function TopNav({ title, active, children, wide }: { title: string; activ
                             <UserMenu dark />
                         </div>
                     </div>
-                    <nav className="relative flex gap-1 overflow-x-auto border-t border-white/10 px-4 py-2 md:hidden scrollbar-thin" aria-label="Navigasi seluler">
-                        {nav.map((n) => {
-                            const isActive = active === n.key;
-                            return (
-                                <Link
-                                    key={n.key}
-                                    href={n.href}
-                                    className={cn(
-                                        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium',
-                                        isActive ? 'bg-gold-400 font-bold text-brand-950' : 'text-brand-200 hover:bg-white/10',
-                                    )}
-                                >
-                                    <Icon name={n.icon} className="size-3.5" />
-                                    {n.label}
-                                </Link>
-                            );
-                        })}
-                    </nav>
                 </header>
                 <main className={cn('mx-auto px-4 py-6 pb-24 sm:px-6 md:pb-8 lg:py-8', wide ? 'max-w-[1600px]' : 'max-w-7xl')}>{children}</main>
                 <MobileBottomNav active={active} />

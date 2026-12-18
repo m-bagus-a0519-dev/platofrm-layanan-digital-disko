@@ -9,7 +9,13 @@ class Service extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['is_active' => 'boolean', 'active_version_id' => 'integer'];
+    protected $casts = [
+        'is_active' => 'boolean',
+        'active_version_id' => 'integer',
+        'featured' => 'boolean',
+        'featured_order' => 'integer',
+        'is_fast' => 'boolean',
+    ];
 
     public function versions()
     {

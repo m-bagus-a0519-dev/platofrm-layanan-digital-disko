@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FeaturedServiceController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\NotificationController;
@@ -99,8 +100,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/paket/{package}/template', [PackageController::class, 'storeTemplate']);
     });
 
-    // Penyusun layanan dinas
+    // Penyusun layanan dinas & pengaturan layanan unggulan
     Route::middleware('role:admin_web')->prefix('penyusun')->group(function () {
+        Route::get('/unggulan', [FeaturedServiceController::class, 'index']);
+        Route::put('/unggulan', [FeaturedServiceController::class, 'update']);
         Route::get('/', [ServiceBuilderController::class, 'index']);
         Route::post('/', [ServiceBuilderController::class, 'store']);
         Route::get('/{service}/versi/{version}', [ServiceBuilderController::class, 'edit']);

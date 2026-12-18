@@ -1,14 +1,17 @@
+import * as D from '@radix-ui/react-dialog';
 import { router, useForm } from '@inertiajs/react';
-import { LogIn } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
-import { Field, Input } from '@/components/ui/form';
+import { ChevronDown, Eye, EyeOff, Lock, LogIn, Mail, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
+import { BrandMark, useBrand } from '@/components/Brand';
+import { Tapis } from '@/components/Tapis';
 import { Avatar } from '@/components/ui/misc';
+import { cn } from '@/lib/utils';
 
 /**
- * Dialog masuk dari halaman depan publik (docs/16 §4):
- * mendukung masuk umum maupun masuk untuk mengajukan layanan tertentu (intended),
- * serta daftar akun demo saat PORTAL_DEMO_LOGIN aktif.
+ * Dialog masuk yang estetik di web mobile & desktop (docs/16 §4):
+ * - Kepala navy bermotif Tapis emas + BrandMark bersinar, meluncur rapi sebagai lembar bawah di HP.
+ * - Kolom Email & Kata sandi berikon dengan tombol intip kata sandi, validasi di dalam dialog.
+ * - Mendukung masuk umum, masuk dari tombol Ajukan/ubin unggulan (intended), dan pesan ?sumber=pwa.
  */
 
 export interface DemoItem {
@@ -31,6 +34,8 @@ interface Props {
 const demoOrder = ['Perangkat Daerah', 'Tim Verifikasi', 'Tim layanan', 'Pimpinan dan koordinator', 'Pengelola'];
 
 export function LoginDialog({ open, onOpenChange, serviceName, intended, demoAccounts }: Props) {
+    const brand = useBrand();
+    const [showPass, setShowPass] = useState(false);
     const form = useForm({
         email: '',
         password: '',
@@ -51,72 +56,154 @@ export function LoginDialog({ open, onOpenChange, serviceName, intended, demoAcc
         (intended?.includes('sumber=pwa') ?? false);
 
     return (
-        <Dialog
-            open={open}
-            onOpenChange={onOpenChange}
-            size="md"
-            title={serviceName ? `Masuk untuk mengajukan ${serviceName}` : 'Masuk ke portal'}
-            description={
-                fromPwa
-                    ? 'Masuk sekali untuk mulai menggunakan aplikasi.'
-                    : 'Gunakan akun dinas yang diberikan admin. Setelah masuk, Anda langsung diarahkan ke halaman tujuan.'
-            }
-        >
-            <form className="space-y-4" onSubmit={submit}>
-                <Field label="Email dinas" required error={form.errors.email}>
-                    <Input
-                        type="email"
-                        autoComplete="username"
-                        value={form.data.email}
-                        onChange={(e) => form.setData('email', e.target.value)}
-                        placeholder="nama@lampungprov.go.id"
-                    />
-                </Field>
-                <Field label="Kata sandi" required error={form.errors.password}>
-                    <Input
-                        type="password"
-                        autoComplete="current-password"
-                        value={form.data.password}
-                        onChange={(e) => form.setData('password', e.target.value)}
-                    />
-                </Field>
-                <Button type="submit" size="lg" className="w-full" disabled={form.processing}>
-                    <LogIn /> {serviceName ? 'Masuk dan lanjutkan' : 'Masuk'}
-                </Button>
-            </form>
+        <D.Root open={open} onOpenChange={onOpenChange}>
+            <D.Portal>
+                <D.Overlay className="fixed inset-0 z-50 bg-brand-950/60 backdrop-blur-xs" />
+                <D.Content
+                    className={cn(
+                        'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-lift focus:outline-none',
+                        'md:inset-auto md:left-1/2 md:top-1/2 md:max-w-[440px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:ring-1 md:ring-slate-200/80',
+                    )}
+                >
+                    {/* Kepala kartu navy bertapis emas yang estetik */}
+                    <div className="relative overflow-hidden bg-brand-900 px-6 pb-6 pt-5 text-white">
+                        <Tapis className="pointer-events-none absolute inset-0 text-gold-400" opacity={0.16} />
+                        <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-gold-400/15 blur-2xl" />
+                        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25 md:hidden" aria-hidden="true" />
 
-            {demoAccounts.length > 0 && (
-                <div className="mt-6">
-                    <div className="flex items-center gap-3">
-                        <span className="h-px flex-1 bg-slate-200" />
-                        <span className="text-xs font-medium text-slate-500">Akun demo lokal (kata sandi: password)</span>
-                        <span className="h-px flex-1 bg-slate-200" />
-                    </div>
-                    <div className="mt-3 max-h-60 space-y-3 overflow-y-auto pr-1 scrollbar-thin">
-                        {demoOrder.filter((g) => groups[g]).map((g) => (
-                            <div key={g}>
-                                <p className="mb-1 text-[11px] font-semibold text-slate-500">{g}</p>
-                                <div className="grid gap-1.5 sm:grid-cols-2">
-                                    {groups[g].map((d) => (
-                                        <button
-                                            key={d.email}
-                                            type="button"
-                                            onClick={() => router.post('/login/demo', { email: d.email, intended: intended ?? '' })}
-                                            className="flex items-center gap-2 rounded-xl bg-white p-2 text-left ring-1 ring-slate-200 transition hover:ring-brand-400"
-                                        >
-                                            <Avatar name={d.name} className="size-7 text-[10px]" />
-                                            <span className="min-w-0">
-                                                <span className="block truncate text-xs font-semibold text-ink">{d.name}</span>
-                                                <span className="block truncate text-[11px] text-muted">{d.unit ?? d.role_label}</span>
-                                            </span>
-                                        </button>
-                                    ))}
+                        <div className="relative flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="rounded-2xl bg-white/10 p-1.5 ring-1 ring-gold-400/30">
+                                    <BrandMark logo={brand.logo} light className="size-9" />
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-semibold tracking-wide text-gold-300">{brand.name}</p>
+                                    <D.Title className="text-lg font-extrabold leading-tight tracking-tight text-white">
+                                        {serviceName ? `Masuk untuk mengajukan ${serviceName}` : 'Masuk ke portal'}
+                                    </D.Title>
                                 </div>
                             </div>
-                        ))}
+                            <D.Close
+                                aria-label="Tutup dialog masuk"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand-100 transition hover:bg-white/20 hover:text-white"
+                            >
+                                <X className="size-4" />
+                            </D.Close>
+                        </div>
+
+                        <D.Description className="relative mt-3 text-xs leading-relaxed text-brand-200">
+                            {fromPwa
+                                ? 'Masuk sekali untuk mulai menggunakan aplikasi.'
+                                : serviceName
+                                    ? 'Gunakan akun dinas Anda. Setelah masuk, Anda langsung diarahkan ke formulir layanan.'
+                                    : 'Gunakan akun dinas yang diberikan admin portal.'}
+                        </D.Description>
                     </div>
-                </div>
-            )}
-        </Dialog>
+
+                    {/* Isi formulir putih bersih */}
+                    <div className="flex-1 overflow-y-auto px-6 py-5 pb-safe overscroll-contain-mobile scrollbar-thin md:pb-6">
+                        <form className="space-y-4" onSubmit={submit}>
+                            <div>
+                                <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-ink">
+                                    Email dinas <span className="text-rose-500">*</span>
+                                </label>
+                                <div className="relative">
+                                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                                    <input
+                                        id="login-email"
+                                        type="email"
+                                        required
+                                        autoComplete="username"
+                                        value={form.data.email}
+                                        onChange={(e) => form.setData('email', e.target.value)}
+                                        placeholder="nama@lampungprov.go.id"
+                                        className={cn(
+                                            'h-12 w-full rounded-2xl border bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2',
+                                            form.errors.email ? 'border-rose-400 focus:ring-rose-200' : 'border-line focus:border-brand-500 focus:ring-brand-100',
+                                        )}
+                                    />
+                                </div>
+                                {form.errors.email && <p className="mt-1.5 text-xs font-medium text-rose-600">{form.errors.email}</p>}
+                            </div>
+
+                            <div>
+                                <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-ink">
+                                    Kata sandi <span className="text-rose-500">*</span>
+                                </label>
+                                <div className="relative">
+                                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                                    <input
+                                        id="login-password"
+                                        type={showPass ? 'text' : 'password'}
+                                        required
+                                        autoComplete="current-password"
+                                        value={form.data.password}
+                                        onChange={(e) => form.setData('password', e.target.value)}
+                                        placeholder="Masukkan kata sandi"
+                                        className={cn(
+                                            'h-12 w-full rounded-2xl border bg-canvas pl-10 pr-11 text-sm text-ink placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2',
+                                            form.errors.password ? 'border-rose-400 focus:ring-rose-200' : 'border-line focus:border-brand-500 focus:ring-brand-100',
+                                        )}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPass((v) => !v)}
+                                        aria-label={showPass ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                                        className="absolute right-2.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-200/60 hover:text-ink"
+                                    >
+                                        {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                                    </button>
+                                </div>
+                                {form.errors.password && <p className="mt-1.5 text-xs font-medium text-rose-600">{form.errors.password}</p>}
+                            </div>
+
+                            <button
+                                type="submit"
+                                disabled={form.processing}
+                                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-900 px-5 text-sm font-bold text-gold-400 shadow-soft transition hover:bg-brand-800 active:scale-[0.99] disabled:opacity-60"
+                            >
+                                <LogIn className="size-4" />
+                                <span>{serviceName ? 'Masuk dan lanjutkan' : 'Masuk sekarang'}</span>
+                            </button>
+                        </form>
+
+                        {demoAccounts.length > 0 && (
+                            <details className="group mt-5 rounded-2xl border border-line bg-canvas/80 p-3">
+                                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-ink">
+                                    <span className="flex items-center gap-1.5">
+                                        <Sparkles className="size-3.5 text-gold-500" />
+                                        Masuk cepat akun demo lokal (sandi: password)
+                                    </span>
+                                    <ChevronDown className="size-4 text-muted transition group-open:rotate-180" />
+                                </summary>
+                                <div className="mt-3 max-h-56 space-y-3 overflow-y-auto pr-1 scrollbar-thin">
+                                    {demoOrder.filter((g) => groups[g]).map((g) => (
+                                        <div key={g}>
+                                            <p className="mb-1 text-[11px] font-semibold text-muted">{g}</p>
+                                            <div className="grid gap-1.5 sm:grid-cols-2">
+                                                {groups[g].map((d) => (
+                                                    <button
+                                                        key={d.email}
+                                                        type="button"
+                                                        onClick={() => router.post('/login/demo', { email: d.email, intended: intended ?? '' })}
+                                                        className="flex items-center gap-2 rounded-xl bg-white p-2 text-left ring-1 ring-line transition hover:ring-brand-400"
+                                                    >
+                                                        <Avatar name={d.name} className="size-7 text-[10px]" />
+                                                        <span className="min-w-0">
+                                                            <span className="block truncate text-xs font-semibold text-ink">{d.name}</span>
+                                                            <span className="block truncate text-[11px] text-muted">{d.unit ?? d.role_label}</span>
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </details>
+                        )}
+                    </div>
+                </D.Content>
+            </D.Portal>
+        </D.Root>
     );
 }
