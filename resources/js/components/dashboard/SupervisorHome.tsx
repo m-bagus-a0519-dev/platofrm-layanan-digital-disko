@@ -285,7 +285,13 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
                         <Card className="rounded-2xl border border-line shadow-none ring-0">
                             <CardHeader
                                 title="Masuk vs selesai per minggu"
-                                description="Perbandingan tren antrean (biru: masuk · hijau: selesai)."
+                                description="Perbandingan tren antrean."
+                                action={
+                                    <div className="flex items-center gap-3 text-[11px] font-medium text-muted">
+                                        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-blue-500" />Masuk</span>
+                                        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-emerald-500" />Selesai</span>
+                                    </div>
+                                }
                             />
                             <div className="flex h-44 items-end gap-2 px-4 pb-5 sm:px-5">
                                 {data.weekly_incoming.map((w, idx) => {
@@ -300,19 +306,19 @@ export function SupervisorHome({ data, stalledDays }: { data: SupervisorData; st
                                                 idx < 2 && 'hidden sm:flex',
                                             )}
                                         >
-                                            <span className="text-[10px] font-bold tabular-nums text-ink">
+                                            <span className="text-[10px] font-bold tabular-nums text-blue-700">
                                                 {w.count}
-                                                <span className="font-normal text-[#0B5B46]">/{done}</span>
+                                                <span className="font-semibold text-emerald-600">/{done}</span>
                                             </span>
                                             <div className="flex h-24 w-full items-end gap-0.5 rounded-lg bg-canvas p-1">
                                                 <div
                                                     title={`Masuk: ${w.count}`}
-                                                    className={cn('flex-1 rounded-sm transition-all', w.count > 0 ? 'bg-brand-900' : 'bg-slate-200')}
+                                                    className={cn('flex-1 rounded-sm transition-all', w.count > 0 ? 'bg-blue-500' : 'bg-slate-200')}
                                                     style={{ height: w.count > 0 ? `${inPct}%` : '2px' }}
                                                 />
                                                 <div
                                                     title={`Selesai: ${done}`}
-                                                    className={cn('flex-1 rounded-sm transition-all', done > 0 ? 'bg-[#0B5B46]' : 'bg-slate-200')}
+                                                    className={cn('flex-1 rounded-sm transition-all', done > 0 ? 'bg-emerald-500' : 'bg-slate-200')}
                                                     style={{ height: done > 0 ? `${donePct}%` : '2px' }}
                                                 />
                                             </div>
