@@ -17,10 +17,11 @@ class InquiryController extends Controller
     public function store(Request $request, ServiceRequest $serviceRequest)
     {
         $u = $request->user();
-        abort_unless(Access::canInquire($u) && Access::canView($u, $serviceRequest), 403);
+        abort_unless(Access::canInquire($u, $serviceRequest) && Access::canView($u, $serviceRequest), 403);
         $d = $request->validate(['kind' => 'required|in:pertanyaan,teguran', 'message' => 'required|string|max:2000', 'team_id' => 'nullable|exists:teams,id']);
+        $teamId = ! empty($d['team_id']) ? (int) $d['team_id'] : Team::verification()->id;
+        abort_unless(Access::canInquire($u, $teamId), 403);
         $q = Inquiry::create($d + ['service_request_id' => $serviceRequest->id, 'from_user_id' => $u->id]);
-        $teamId = $d['team_id'] ?? Team::verification()->id;
         Notifier::team($teamId, $serviceRequest, $d['kind'] === 'teguran' ? 'Teguran pimpinan' : 'Pertanyaan pimpinan', $d['message'], $d['kind'] === 'teguran' ? 'danger' : 'warning');
         Activity::log($serviceRequest, 'inquiry', "{$u->name} mengirim {$d['kind']}: {$d['message']}", true);
 

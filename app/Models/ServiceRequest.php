@@ -137,13 +137,17 @@ class ServiceRequest extends Model
     /** Permohonan yang boleh dilihat pengguna. */
     public function scopeVisibleTo(Builder $q, User $user): Builder
     {
-        // Pegawai: Tim Verifikasi melihat semua (pintu depan); anggota/koordinator tim hanya permohonan yang menyentuh timnya.
+        // Pegawai: Tim Verifikasi atau pengawas semua tim melihat semua (non-draf);
+        // pegawai lain melihat permohonan yang menyentuh tim kerja/koordinasi atau lingkup pengawasannya.
         return match (true) {
             $user->role === Role::Opd => $q->where('opd_id', $user->opd_id),
-            $user->role === Role::Pegawai && ! $user->isVerifier() => $q->where('status', '!=', 'draft')
-                ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $user->teamScopeIds() ?: [0])
-                    // Sub-tim pemegang bagian ikut melihat permohonan tugas yang dibagi kepadanya.
-                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $user->workTeamIds() ?: [0]))),
+            $user->role === Role::Pegawai && ! $user->isVerifier() && ! $user->hasAllTeamSupervision() => $q->where('status', '!=', 'draft')
+                ->whereHas('stages', function ($s) use ($user) {
+                    $ids = $user->visibleTeamIds() ?: [0];
+                    $s->whereIn('team_id', $ids)
+                        // Sub-tim pemegang bagian ikut terlihat oleh anggota/pengawasnya.
+                        ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $ids));
+                }),
             default => $q->where('status', '!=', 'draft'),
         };
     }

@@ -40,6 +40,11 @@ class User extends Authenticatable
         return $this->hasMany(TeamMembership::class);
     }
 
+    public function supervisionScopes(): HasMany
+    {
+        return $this->hasMany(SupervisionScope::class);
+    }
+
     public function hasRole(Role ...$roles): bool
     {
         return in_array($this->role, $roles, true);
@@ -60,24 +65,123 @@ class User extends Authenticatable
         return $this->memberships;
     }
 
+    /** Baris lingkup pengawasan (dimuat sekali per objek). */
+    private function cachedSupervisionScopes()
+    {
+        if (! $this->relationLoaded('supervisionScopes')) {
+            $this->load('supervisionScopes.team');
+        }
+
+        return $this->supervisionScopes;
+    }
+
     /** ID tim/sub-tim tempat ia anggota: tahap dan paket unit ini yang ia kerjakan. */
     public function workTeamIds(): array
     {
         return $this->is_active ? $this->cachedMemberships()->where('role', 'anggota')->pluck('team_id')->values()->all() : [];
     }
 
-    /** ID tim yang ia koordinasikan beserta seluruh sub-timnya (hanya pemantauan). */
+    /** ID tim yang ia koordinasikan beserta seluruh sub-timnya (hanya pemantauan & koordinasi). */
     public function coordinatedTeamIds(): array
     {
+        if (! $this->is_active) {
+            return [];
+        }
         $ids = $this->cachedMemberships()->where('role', 'koordinator')->pluck('team_id')->all();
 
         return $ids ? array_values(array_unique(array_merge($ids, Team::whereIn('parent_id', $ids)->pluck('id')->all()))) : [];
     }
 
-    /** ID tim yang pekerjaannya ia lihat: tempat ia anggota + yang ia koordinasikan. */
+    /** ID tim yang pekerjaannya ia lihat dari keanggotaan: tempat ia anggota + yang ia koordinasikan. */
     public function teamScopeIds(): array
     {
         return array_values(array_unique(array_merge($this->workTeamIds(), $this->coordinatedTeamIds())));
+    }
+
+    /** Apakah pengawas (Pimpinan otomatis, atau Pegawai aktif yang punya lingkup pengawasan). */
+    public function isSupervisor(): bool
+    {
+        if ($this->role === Role::Pimpinan) {
+            return true;
+        }
+
+        return $this->role === Role::Pegawai && $this->is_active && $this->cachedSupervisionScopes()->isNotEmpty();
+    }
+
+    /** Mengawasi semua tim (Pimpinan atau Pegawai dengan all_teams = true). */
+    public function hasAllTeamSupervision(): bool
+    {
+        if ($this->role === Role::Pimpinan) {
+            return true;
+        }
+
+        return $this->role === Role::Pegawai && $this->is_active && $this->cachedSupervisionScopes()->contains('all_teams', true);
+    }
+
+    /** ID tim dalam lingkup pengawasan efektif (bidang terpilih + tim terpilih + seluruh sub-timnya; Pimpinan/all_teams = semua). */
+    public function supervisedTeamIds(): array
+    {
+        if ($this->hasAllTeamSupervision()) {
+            return Team::pluck('id')->all();
+        }
+        if ($this->role !== Role::Pegawai || ! $this->is_active) {
+            return [];
+        }
+        $scopes = $this->cachedSupervisionScopes();
+        if ($scopes->isEmpty()) {
+            return [];
+        }
+        $bidangs = $scopes->pluck('bidang')->filter()->unique()->values()->all();
+        $directTeamIds = $scopes->pluck('team_id')->filter()->unique()->values()->all();
+
+        $rootIds = $bidangs ? Team::whereNull('parent_id')->whereIn('bidang', $bidangs)->pluck('id')->all() : [];
+        $seedIds = array_values(array_unique(array_merge($rootIds, $directTeamIds)));
+        if (! $seedIds) {
+            return [];
+        }
+        $childIds = Team::whereIn('parent_id', $seedIds)->pluck('id')->all();
+
+        return array_values(array_unique(array_merge($seedIds, $childIds)));
+    }
+
+    /** Gabungan ID tim yang boleh dilihat dari keanggotaan dan lingkup pengawasan. */
+    public function visibleTeamIds(): array
+    {
+        return array_values(array_unique(array_merge($this->teamScopeIds(), $this->supervisedTeamIds())));
+    }
+
+    /** ID tim yang boleh ditegur/ditanyai oleh pegawai ini (koordinasi + lingkup pengawasan). */
+    public function inquirableTeamIds(): array
+    {
+        if ($this->hasRole(Role::Pimpinan, Role::Superadmin) || $this->hasAllTeamSupervision()) {
+            return Team::pluck('id')->all();
+        }
+
+        return array_values(array_unique(array_merge($this->coordinatedTeamIds(), $this->supervisedTeamIds())));
+    }
+
+    /** Label singkat lingkup pengawasan untuk tabel akun, audit, dan header pengawasan. */
+    public function supervisionLabel(): string
+    {
+        if ($this->role === Role::Pimpinan) {
+            return 'Semua tim';
+        }
+        $scopes = $this->cachedSupervisionScopes();
+        if ($scopes->isEmpty()) {
+            return '';
+        }
+        if ($scopes->contains('all_teams', true)) {
+            return 'Semua tim';
+        }
+        $parts = [];
+        foreach ($scopes->pluck('bidang')->filter()->unique()->sort() as $b) {
+            $parts[] = "Bidang {$b}";
+        }
+        foreach ($scopes->filter(fn ($s) => $s->team_id && $s->team)->sortBy('team.name') as $s) {
+            $parts[] = $s->team->name;
+        }
+
+        return implode(', ', $parts);
     }
 
     /** Anggota Tim Penerima dan Verifikasi Berkas. */
@@ -132,5 +236,11 @@ class User extends Authenticatable
     public function forgetMemberships(): void
     {
         $this->unsetRelation('memberships');
+    }
+
+    /** Lupakan lingkup pengawasan yang sudah dimuat (dipakai setelah lingkup diubah). */
+    public function forgetSupervisionScopes(): void
+    {
+        $this->unsetRelation('supervisionScopes');
     }
 }

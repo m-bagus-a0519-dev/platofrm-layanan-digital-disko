@@ -33,7 +33,8 @@ class PackageController extends Controller
     {
         $u = $request->user();
         $teams = Team::with(['packages.items', 'packages.cards', 'parent'])
-            ->when(! $u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan), fn ($q) => $q->whereIn('id', $u->teamScopeIds() ?: [0]))
+            ->when(! $u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan) && ! $u->hasAllTeamSupervision(),
+                fn ($q) => $q->whereIn('id', $u->visibleTeamIds() ?: [0]))
             ->orderBy('parent_id')->orderBy('name')->get();
 
         return Inertia::render('Packages/Index', [

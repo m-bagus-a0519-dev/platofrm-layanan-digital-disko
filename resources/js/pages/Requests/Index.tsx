@@ -19,30 +19,47 @@ interface Props {
 
 /** Daftar permohonan dengan tab, penyaring, dan paginasi. Isi tab disaring server sesuai peran. */
 export default function RequestIndex({ requests, filters, services, statuses }: Props) {
-    const role = usePage<SharedProps>().props.auth!.user.role;
-    const isOpd = role === 'opd';
+    const user = usePage<SharedProps>().props.auth!.user;
+    const isOpd = user.role === 'opd';
     const go = (patch: Record<string, string | undefined>) => router.get('/permohonan', { ...filters, ...patch }, { preserveState: true, preserveScroll: true, replace: true });
-    const worker = usePage<SharedProps>().props.auth!.user.can.work;
+    const { work: worker, coordinate: coordinator, supervise: supervisor } = user.can;
+
+    const tabs = isOpd
+        ? [
+            { value: 'tindakan', label: 'Perlu Anda isi' },
+            { value: 'berjalan', label: 'Berjalan' },
+            { value: 'selesai', label: 'Ditutup' },
+            { value: 'semua', label: 'Semua' },
+        ]
+        : [
+            ...(worker ? [{ value: 'tindakan', label: 'Pekerjaan saya' }] : []),
+            ...(worker || coordinator ? [{ value: 'tim', label: 'Tim saya' }] : []),
+            ...(supervisor ? [{ value: 'pengawasan', label: 'Lingkup pengawasan' }] : []),
+            ...(!worker && !coordinator && !supervisor ? [{ value: 'tindakan', label: 'Berjalan' }] : []),
+            { value: 'selesai', label: 'Ditutup' },
+            { value: 'semua', label: 'Semua' },
+        ];
 
     return (
         <Shell title={isOpd ? 'Permohonan saya' : 'Permohonan'} active="permohonan">
             <PageHeader
-                title={isOpd ? 'Permohonan saya' : worker ? 'Antrean kerja' : 'Semua permohonan'}
-                description={isOpd ? 'Semua permohonan dari Perangkat Daerah Anda.' : worker ? 'Permohonan yang punya tahap untuk tim Anda.' : 'Pantau permohonan di semua tim.'}
+                title={isOpd ? 'Permohonan saya' : worker ? 'Antrean kerja' : 'Permohonan'}
+                description={
+                    isOpd
+                        ? 'Semua permohonan dari Perangkat Daerah Anda.'
+                        : worker && supervisor
+                            ? 'Pekerjaan tim Anda dan permohonan dalam lingkup pengawasan.'
+                            : worker
+                                ? 'Permohonan yang punya tahap untuk tim Anda.'
+                                : supervisor
+                                    ? `Pantau permohonan dalam lingkup ${user.supervision_label ?? 'pengawasan'}.`
+                                    : 'Pantau permohonan di semua tim.'
+                }
                 actions={isOpd ? <Link href="/layanan" className={buttonClass()}>Ajukan layanan</Link> : undefined}
             />
             <Card>
                 <div className="px-5 pt-3">
-                    <Tabs
-                        value={filters.tab}
-                        onChange={(tab) => go({ tab, page: undefined })}
-                        items={[
-                            { value: 'tindakan', label: isOpd ? 'Perlu Anda isi' : worker ? 'Perlu tindakan' : 'Berjalan' },
-                            ...(worker || isOpd ? [{ value: 'berjalan', label: 'Berjalan' }] : []),
-                            { value: 'selesai', label: 'Ditutup' },
-                            { value: 'semua', label: 'Semua' },
-                        ]}
-                    />
+                    <Tabs value={filters.tab} onChange={(tab) => go({ tab, page: undefined })} items={tabs} />
                 </div>
                 <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-3 sm:flex-row">
                     <SearchInput initial={filters.q} onSearch={(q) => go({ q })} placeholder="Cari judul atau nomor tiket" />

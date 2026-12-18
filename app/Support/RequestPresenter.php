@@ -82,6 +82,7 @@ class RequestPresenter
         })->values();
 
         $def = Definition::of($r->version);
+        $hasActionableStage = $stages->contains(fn ($s) => $s['can_act'] && $s['actions'] !== []);
 
         return [
             'request' => self::summary($r) + [
@@ -90,7 +91,8 @@ class RequestPresenter
                 'completed_at' => $r->completed_at?->toIso8601String(),
                 'can_cancel' => Access::isOpdOf($u, $r) && ! $r->isClosed(),
                 'can_close_wait' => $r->status === 'jeda' && ($u->isSuperadmin() || $u->isVerifier()),
-                'can_inquire' => Access::canInquire($u) && ! $r->isClosed(),
+                'can_inquire' => Access::canInquire($u, $r) && ! $r->isClosed(),
+                'viewing_as_supervisor' => ! $isOpd && $u->isSupervisor() && ! $hasActionableStage,
                 'verification_mode' => $def->verificationMode(),
             ],
             'phases' => $r->phases->map(fn ($p) => [
@@ -129,7 +131,7 @@ class RequestPresenter
                 'created_at' => $q->created_at->toIso8601String(),
                 'can_answer' => ! $q->answer && ($u->isSuperadmin() || ($q->team_id && in_array($q->team_id, $u->teamScopeIds(), true)) || (! $q->team_id && $u->isVerifier())),
             ])->values(),
-            'inquiry_teams' => Access::canInquire($u) ? $r->stages->pluck('team')->unique('id')->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values() : [],
+            'inquiry_teams' => Access::inquirableTeamsFor($u, $r),
         ];
     }
 }

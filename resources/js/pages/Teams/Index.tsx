@@ -14,22 +14,39 @@ import { cn, tc, teamColor } from '@/lib/utils';
 
 interface Member { id: number; name: string; active: boolean; role: 'anggota' | 'koordinator'; is_package_manager: boolean }
 interface T {
-    id: number; code: string; name: string; kind: string; color: string; description?: string; parent_id?: number | null;
+    id: number; code: string; name: string; kind: string; bidang?: string | null; color: string; description?: string; parent_id?: number | null;
     sk_number?: string | null; sk_date?: string | null; can_assign_managers: boolean;
     members: Member[]; packages: { id: number; name: string }[]; children?: T[];
 }
 
 const skDate = (d?: string | null) => (d ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${d}T00:00:00`)) : '');
 
-export default function TeamsIndex({ teams, canManage }: { teams: T[]; canManage: boolean }) {
+export default function TeamsIndex({ teams, bidangs = [], canManage }: { teams: T[]; bidangs?: string[]; canManage: boolean }) {
     const [edit, setEdit] = useState<Partial<T> | null>(null);
     const [managers, setManagers] = useState<T | null>(null);
+    const [bidangFilter, setBidangFilter] = useState('');
+    const shown = bidangFilter ? teams.filter((t) => (t.bidang ?? '') === bidangFilter) : teams;
     return (
         <AppLayout title="Tim dan sub-tim" active="tim">
-            <PageHeader title="Tim dan sub-tim" description="Susunan tim sesuai SK Tim Integrasi Layanan Digital. Sub-tim hanya satu tingkat. Anggota dan koordinator diatur di halaman Akun pengguna."
+            <PageHeader title="Tim dan sub-tim" description="Susunan tim sesuai SK Tim Integrasi Layanan Digital. Sub-tim hanya satu tingkat dan mewarisi bidang induknya. Anggota dan koordinator diatur di halaman Akun pengguna."
                 actions={canManage && <Button onClick={() => setEdit({ color: 'sky' })}><Plus /> Tim baru</Button>} />
+            {bidangs.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-slate-500">Bidang:</span>
+                    <button type="button" onClick={() => setBidangFilter('')}
+                        className={cn('rounded-full px-3 py-1 text-xs font-medium transition', !bidangFilter ? 'bg-brand-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50')}>
+                        Semua bidang
+                    </button>
+                    {bidangs.map((b) => (
+                        <button key={b} type="button" onClick={() => setBidangFilter(b)}
+                            className={cn('rounded-full px-3 py-1 text-xs font-medium transition', bidangFilter === b ? 'bg-brand-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50')}>
+                            {b}
+                        </button>
+                    ))}
+                </div>
+            )}
             <div className="space-y-4">
-                {teams.map((t) => (
+                {shown.map((t) => (
                     <Card key={t.id} className="overflow-hidden">
                         <TeamRow t={t} canManage={canManage} onEdit={() => setEdit(t)} onManagers={() => setManagers(t)} top />
                         {t.children && t.children.length > 0 && (
@@ -40,7 +57,7 @@ export default function TeamsIndex({ teams, canManage }: { teams: T[]; canManage
                     </Card>
                 ))}
             </div>
-            {edit && <TeamDialog team={edit} parents={teams} onClose={() => setEdit(null)} />}
+            {edit && <TeamDialog team={edit} parents={teams} bidangs={bidangs} onClose={() => setEdit(null)} />}
             {managers && <ManagersDialog team={managers} onClose={() => setManagers(null)} />}
         </AppLayout>
     );
@@ -59,6 +76,7 @@ function TeamRow({ t, canManage, onEdit, onManagers, top }: { t: T; canManage: b
                 <div className="flex flex-wrap items-center gap-2">
                     <span className={cn('font-semibold text-slate-900', !top && 'text-[15px] font-medium')}>{t.name}</span>
                     <span className="text-xs font-medium tabular-nums text-slate-400">{t.code}</span>
+                    {top && t.bidang && <Badge tone="slate">Bidang {t.bidang}</Badge>}
                     {t.kind === 'verifikasi' && <Badge tone="violet">Pintu depan</Badge>}
                 </div>
                 {t.description && <p className="mt-0.5 text-sm text-slate-500">{t.description}</p>}
@@ -107,9 +125,11 @@ function ManagersDialog({ team, onClose }: { team: T; onClose: () => void }) {
     );
 }
 
-function TeamDialog({ team, parents, onClose }: { team: Partial<T>; parents: T[]; onClose: () => void }) {
-    const form = useForm({ code: team.code ?? '', name: team.name ?? '', description: team.description ?? '', color: team.color ?? 'sky', parent_id: team.parent_id ?? '', sk_number: team.sk_number ?? '', sk_date: team.sk_date ?? '' });
+function TeamDialog({ team, parents, bidangs, onClose }: { team: Partial<T>; parents: T[]; bidangs: string[]; onClose: () => void }) {
+    const form = useForm({ code: team.code ?? '', name: team.name ?? '', bidang: team.parent_id ? '' : (team.bidang ?? ''), description: team.description ?? '', color: team.color ?? 'sky', parent_id: team.parent_id ?? '', sk_number: team.sk_number ?? '', sk_date: team.sk_date ?? '' });
     const submit = () => (team.id ? form.put(`/tim/${team.id}`, { onSuccess: onClose }) : form.post('/tim', { onSuccess: onClose }));
+    const isSub = !!form.data.parent_id;
+    const parentBidang = isSub ? parents.find((p) => String(p.id) === String(form.data.parent_id))?.bidang : null;
     return (
         <Dialog open onOpenChange={onClose} title={team.id ? 'Ubah tim' : 'Tim baru'}
             footer={<><Button variant="ghost" onClick={onClose}>Batal</Button><Button onClick={submit} disabled={form.processing}>Simpan</Button></>}>
@@ -122,6 +142,11 @@ function TeamDialog({ team, parents, onClose }: { team: Partial<T>; parents: T[]
                     </Select>
                 </Field>
                 <Field label="Nama" required className="sm:col-span-2" error={form.errors.name}><Input value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} /></Field>
+                <Field label="Bidang" className="sm:col-span-2" hint={isSub ? `Sub-tim mewarisi bidang induknya${parentBidang ? ` (${parentBidang})` : ''}.` : 'Mis. TIK, SPBE, Persandian, Statistik.'} error={form.errors.bidang}>
+                    <Input value={isSub ? (parentBidang ?? '') : form.data.bidang} disabled={isSub} list="daftar-bidang"
+                        onChange={(e) => form.setData('bidang', e.target.value)} placeholder="Mis. TIK" />
+                    <datalist id="daftar-bidang">{bidangs.map((b) => <option key={b} value={b} />)}</datalist>
+                </Field>
                 <Field label="Deskripsi" className="sm:col-span-2"><Textarea value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} /></Field>
                 <Field label="Nomor SK" hint="Dasar susunan anggota tim." error={form.errors.sk_number}><Input value={form.data.sk_number} onChange={(e) => form.setData('sk_number', e.target.value)} placeholder="Mis. 800/123/V.25/2026" /></Field>
                 <Field label="Tanggal SK" error={form.errors.sk_date}><Input type="date" value={form.data.sk_date} onChange={(e) => form.setData('sk_date', e.target.value)} /></Field>

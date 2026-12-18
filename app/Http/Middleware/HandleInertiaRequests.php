@@ -31,7 +31,8 @@ class HandleInertiaRequests extends Middleware
                     'teams' => $u->memberships()->with('team')->get()->map(fn ($m) => [
                         'id' => $m->team->id, 'name' => $m->team->name, 'code' => $m->team->code, 'role' => $m->role,
                     ])->values(),
-                    'can' => ['work' => $u->isWorker(), 'verify' => $u->isVerifier(), 'coordinate' => $u->isCoordinator()],
+                    'can' => ['work' => $u->isWorker(), 'verify' => $u->isVerifier(), 'coordinate' => $u->isCoordinator(), 'supervise' => $u->isSupervisor()],
+                    'supervision_label' => $u->supervisionLabel() ?: null,
                     'opd' => $u->opd ? ['id' => $u->opd->id, 'name' => $u->opd->name, 'short' => $u->opd->short] : null,
                 ],
                 'nav' => Access::nav($u),

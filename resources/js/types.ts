@@ -6,7 +6,8 @@ export interface NavItem { key: string; label: string; href: string; icon: strin
 export interface AuthUser {
     id: number; name: string; email: string; title?: string | null; role: Role; role_label: string;
     teams: { id: number; name: string; code: string; role: 'anggota' | 'koordinator' }[];
-    can: { work: boolean; verify: boolean; coordinate: boolean };
+    can: { work: boolean; verify: boolean; coordinate: boolean; supervise: boolean };
+    supervision_label?: string | null;
     opd: { id: number; name: string; short?: string | null } | null;
 }
 

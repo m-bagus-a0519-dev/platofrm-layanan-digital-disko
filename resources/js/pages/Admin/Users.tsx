@@ -1,6 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { SupervisionScopeFields, type SupervisionMode } from '@/components/admin/SupervisionScopeFields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -12,22 +13,37 @@ import { SearchInput } from '@/components/ui/search-input';
 import AppLayout from '@/layouts/AppLayout';
 
 interface Membership { team_id: number | ''; role: 'anggota' | 'koordinator' }
-interface U { id: number; name: string; email: string; role: string; role_label: string; title?: string; opd_id?: number | null; is_active: boolean; unit?: string; memberships?: Membership[] }
+interface U {
+    id: number; name: string; email: string; role: string; role_label: string; title?: string; opd_id?: number | null; is_active: boolean;
+    unit?: string; memberships?: Membership[];
+    supervision_mode?: SupervisionMode; supervision_bidangs?: string[]; supervision_team_ids?: number[]; supervision_label?: string | null;
+}
 interface Props {
-    users: U[]; roles: { value: string; label: string }[]; teams: { id: number; name: string; full_name: string; kind: string }[]; opds: { id: number; name: string }[];
+    users: U[]; roles: { value: string; label: string }[];
+    teams: { id: number; name: string; full_name: string; kind: string; bidang?: string | null }[];
+    bidangs: string[];
+    opds: { id: number; name: string }[];
     filters: { q?: string; role?: string; team?: string };
 }
 
 const columns = (onEdit: (u: U) => void): Column<U>[] => [
     { key: 'name', header: 'Nama', render: (u) => <div className="flex items-center gap-3"><Avatar name={u.name} /><div><p className="font-medium text-slate-900">{u.name}</p><p className="text-xs text-slate-500">{u.email}</p></div></div> },
     { key: 'role', header: 'Jenis akun', render: (u) => <Badge tone={u.role === 'superadmin' ? 'gold' : u.role === 'opd' ? 'slate' : 'brand'}>{u.role_label}</Badge> },
-    { key: 'unit', header: 'OPD atau keanggotaan tim', className: 'max-w-md whitespace-normal text-slate-600', render: (u) => u.unit ?? u.title ?? '—' },
+    {
+        key: 'unit', header: 'OPD, keanggotaan, atau pengawasan', className: 'max-w-md whitespace-normal text-slate-600',
+        render: (u) => (
+            <div>
+                <div>{u.unit ?? u.title ?? '—'}</div>
+                {u.supervision_label && <div className="mt-1"><Badge tone="amber">Awasi: {u.supervision_label}</Badge></div>}
+            </div>
+        ),
+    },
     { key: 'status', header: 'Status', render: (u) => (u.is_active ? <Badge tone="green" dot>Aktif</Badge> : <Badge>Nonaktif</Badge>) },
     { key: 'edit', header: '', className: 'text-right', render: (u) => <Button variant="ghost" size="icon" onClick={() => onEdit(u)} aria-label="Ubah akun"><Pencil /></Button> },
 ];
 
-/** Kelola akun pengguna (superadmin): daftar, cari, saring peran, tambah/ubah lewat dialog. */
-export default function Users({ users, roles, teams, opds, filters }: Props) {
+/** Kelola akun pengguna (superadmin/admin website): daftar, cari, saring peran, tambah/ubah lewat dialog. */
+export default function Users({ users, roles, teams, bidangs = [], opds, filters }: Props) {
     const [edit, setEdit] = useState<Partial<U> | null>(null);
     const go = (p: Record<string, string | undefined>) => router.get('/admin/pengguna', { ...filters, ...p }, { preserveState: true, replace: true });
     return (
@@ -48,15 +64,19 @@ export default function Users({ users, roles, teams, opds, filters }: Props) {
                 </div>
                 <DataTable rows={users} rowKey={(u) => u.id} columns={columns(setEdit)} />
             </Card>
-            {edit && <UserDialog user={edit} roles={roles} teams={teams} opds={opds} onClose={() => setEdit(null)} />}
+            {edit && <UserDialog user={edit} roles={roles} teams={teams} bidangs={bidangs} opds={opds} onClose={() => setEdit(null)} />}
         </AppLayout>
     );
 }
 
-function UserDialog({ user, roles, teams, opds, onClose }: { user: Partial<U>; roles: Props['roles']; teams: Props['teams']; opds: Props['opds']; onClose: () => void }) {
+function UserDialog({ user, roles, teams, bidangs, opds, onClose }: { user: Partial<U>; roles: Props['roles']; teams: Props['teams']; bidangs: string[]; opds: Props['opds']; onClose: () => void }) {
     const form = useForm({
         name: user.name ?? '', email: user.email ?? '', role: user.role ?? 'opd', title: user.title ?? '', opd_id: user.opd_id ?? '',
-        memberships: (user.memberships ?? []) as Membership[], is_active: user.is_active ?? true, password: '',
+        memberships: (user.memberships ?? []) as Membership[],
+        supervision_mode: (user.supervision_mode ?? 'none') as SupervisionMode,
+        supervision_bidangs: user.supervision_bidangs ?? [],
+        supervision_team_ids: user.supervision_team_ids ?? [],
+        is_active: user.is_active ?? true, password: '',
     });
     const errs = form.errors as Record<string, string>;
     const rows = form.data.memberships;
@@ -95,6 +115,18 @@ function UserDialog({ user, roles, teams, opds, onClose }: { user: Partial<U>; r
                             <Button variant="ghost" size="sm" onClick={() => form.setData('memberships', [...rows, { team_id: '', role: 'anggota' }])}><Plus /> Tambah keanggotaan</Button>
                         </div>
                     </div>
+                )}
+                {form.data.role === 'pegawai' && (
+                    <SupervisionScopeFields
+                        mode={form.data.supervision_mode}
+                        bidangs={form.data.supervision_bidangs}
+                        teamIds={form.data.supervision_team_ids}
+                        allBidangs={bidangs}
+                        teams={teams}
+                        onModeChange={(m) => form.setData('supervision_mode', m)}
+                        onBidangsChange={(b) => form.setData('supervision_bidangs', b)}
+                        onTeamIdsChange={(ids) => form.setData('supervision_team_ids', ids)}
+                    />
                 )}
                 {form.data.role === 'opd' && (
                     <Field label="Perangkat Daerah" required className="sm:col-span-2" error={form.errors.opd_id}>

@@ -24,16 +24,16 @@ class AuthController extends Controller
             return [];
         }
 
-        return User::with(['memberships.team', 'opd'])->where('is_active', true)->orderBy('id')->get()->map(fn (User $u) => [
+        return User::with(['memberships.team', 'supervisionScopes.team', 'opd'])->where('is_active', true)->orderBy('id')->get()->map(fn (User $u) => [
             'email' => $u->email, 'name' => $u->name, 'role' => $u->role->value, 'role_label' => $u->role->label(),
             'group' => match (true) {
                 $u->role === Role::Opd => 'Perangkat Daerah',
                 $u->role === Role::Pegawai && $u->isVerifier() => 'Tim Verifikasi',
                 $u->role === Role::Pegawai && $u->isWorker() => 'Tim layanan',
-                $u->role === Role::Pimpinan || $u->isCoordinator() => 'Pimpinan dan koordinator',
+                $u->role === Role::Pimpinan || $u->isCoordinator() || $u->isSupervisor() => 'Pimpinan dan koordinator',
                 default => 'Pengelola',
             },
-            'unit' => $u->opd?->name ?? ($u->membershipLabel() ?: $u->title),
+            'unit' => $u->opd?->name ?? (implode(' · ', array_filter([$u->membershipLabel(), $u->role === Role::Pegawai && $u->supervisionLabel() ? 'Awasi: '.$u->supervisionLabel() : ''])) ?: $u->title),
         ])->values()->all();
     }
 

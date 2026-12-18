@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { AlertTriangle, Ban, FileArchive, MessageSquareWarning } from 'lucide-react';
+import { AlertTriangle, Ban, Eye, FileArchive, MessageSquareWarning } from 'lucide-react';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Slot } from '@/components/Slot';
@@ -118,6 +118,19 @@ export default function RequestShow(p: RequestDetail) {
             {!isOpd && myStages.length > 0 && (
                 <div className="mb-4 rounded-2xl ring-2 ring-emerald-600">
                     <ActionPanel stages={myStages} onDecideItems={toItems} />
+                </div>
+            )}
+            {!isOpd && r.viewing_as_supervisor && myStages.length === 0 && (
+                <div className="mb-4 flex flex-col gap-3 rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200 sm:flex-row sm:items-center">
+                    <Eye className="size-5 shrink-0 text-amber-700" />
+                    <p className="flex-1 text-sm text-amber-950">
+                        <b className="font-semibold">Anda melihat sebagai pengawas.</b> Anda dapat memantau kemajuan dan mengirim pertanyaan atau teguran ke tim dalam lingkup pengawasan, tanpa mengerjakan langkah tim.
+                    </p>
+                    {r.can_inquire && (
+                        <Button variant="secondary" onClick={() => setDialog('inquire')}>
+                            <MessageSquareWarning /> Tegur / Tanya tim
+                        </Button>
+                    )}
                 </div>
             )}
             {p.results.length > 0 && <div className="mb-4"><ResultList results={p.results} /></div>}

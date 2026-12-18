@@ -1,6 +1,6 @@
 # Lingkup pengawasan dan peran ganda (17 Des 2026)
 
-Status: **rancangan disetujui, belum diterapkan.**
+Status: **diterapkan (18 Des 2026).**
 
 ## Masalah
 

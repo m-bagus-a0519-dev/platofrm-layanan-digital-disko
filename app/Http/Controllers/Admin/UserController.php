@@ -6,8 +6,9 @@ use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Opd;
-use App\Models\Team;
 use App\Models\RequestStage;
+use App\Models\SupervisionScope;
+use App\Models\Team;
 use App\Models\TeamMembership;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $q = User::with(['memberships.team', 'opd'])->orderBy('role')->orderBy('name');
+        $q = User::with(['memberships.team', 'supervisionScopes.team', 'opd'])->orderBy('role')->orderBy('name');
         if ($s = $request->input('q')) {
             $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('email', 'like', "%{$s}%"));
         }
@@ -36,14 +37,24 @@ class UserController extends Controller
         }
 
         return Inertia::render('Admin/Users', [
-            'users' => $q->get()->map(fn ($u) => [
-                'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->role->value, 'role_label' => $u->role->label(),
-                'title' => $u->title, 'opd_id' => $u->opd_id, 'is_active' => $u->is_active,
-                'memberships' => $u->memberships->sortBy('id')->map(fn ($m) => ['team_id' => $m->team_id, 'role' => $m->role])->values(),
-                'unit' => $u->opd?->name ?? ($u->membershipLabel() ?: null),
-            ]),
+            'users' => $q->get()->map(function ($u) {
+                $scopes = $u->supervisionScopes;
+                $mode = $scopes->isEmpty() ? 'none' : ($scopes->contains('all_teams', true) ? 'all' : 'custom');
+
+                return [
+                    'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->role->value, 'role_label' => $u->role->label(),
+                    'title' => $u->title, 'opd_id' => $u->opd_id, 'is_active' => $u->is_active,
+                    'memberships' => $u->memberships->sortBy('id')->map(fn ($m) => ['team_id' => $m->team_id, 'role' => $m->role])->values(),
+                    'supervision_mode' => $mode,
+                    'supervision_bidangs' => $scopes->pluck('bidang')->filter()->unique()->values()->all(),
+                    'supervision_team_ids' => $scopes->pluck('team_id')->filter()->unique()->values()->all(),
+                    'supervision_label' => $u->role === Role::Pegawai ? ($u->supervisionLabel() ?: null) : null,
+                    'unit' => $u->opd?->name ?? ($u->membershipLabel() ?: null),
+                ];
+            }),
             'roles' => collect(Role::cases())->map(fn ($r) => ['value' => $r->value, 'label' => $r->label()]),
-            'teams' => Team::with('parent')->orderBy('parent_id')->orderBy('name')->get()->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'full_name' => $t->fullName(), 'kind' => $t->kind]),
+            'teams' => Team::with('parent')->orderBy('parent_id')->orderBy('name')->get()->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'full_name' => $t->fullName(), 'kind' => $t->kind, 'bidang' => $t->effectiveBidang()]),
+            'bidangs' => Team::whereNull('parent_id')->whereNotNull('bidang')->distinct()->orderBy('bidang')->pluck('bidang')->values(),
             'opds' => Opd::orderBy('name')->get(['id', 'name']),
             'filters' => $request->only('q', 'role', 'team'),
         ]);
@@ -53,14 +64,20 @@ class UserController extends Controller
     {
         $d = $this->validated($request);
         $memberships = $d['memberships'];
-        unset($d['memberships']);
-        $u = DB::transaction(function () use ($d, $memberships, $request) {
+        $supervision = $d['supervision'];
+        unset($d['memberships'], $d['supervision']);
+        $u = DB::transaction(function () use ($d, $memberships, $supervision, $request) {
             $u = User::create($d + ['password' => $request->input('password') ?: 'password']);
             $this->syncMemberships($u, $memberships);
+            $this->syncSupervisionScopes($u, $supervision);
 
             return $u;
         });
-        Activity::log(null, 'user_created', "Akun {$u->email} ({$u->role->label()}) dibuat".($u->membershipLabel() ? ": {$u->membershipLabel()}" : '').'.', true);
+        $extra = array_filter([
+            $u->membershipLabel() ? "keanggotaan: {$u->membershipLabel()}" : null,
+            $u->role === Role::Pegawai && $u->supervisionLabel() ? "lingkup pengawasan: {$u->supervisionLabel()}" : null,
+        ]);
+        Activity::log(null, 'user_created', "Akun {$u->email} ({$u->role->label()}) dibuat".($extra ? ' ('.implode('; ', $extra).')' : '').'.', true);
 
         return back()->with('success', 'Akun dibuat.');
     }
@@ -82,17 +99,25 @@ class UserController extends Controller
             $d['password'] = $request->input('password');
         }
         $memberships = $d['memberships'];
-        unset($d['memberships']);
+        $supervision = $d['supervision'];
+        unset($d['memberships'], $d['supervision']);
         $before = $user->membershipLabel();
+        $beforeScope = $user->role === Role::Pegawai ? $user->supervisionLabel() : '';
         $changes = $this->describeChanges($user, $d);
-        DB::transaction(function () use ($user, $d, $memberships) {
+        DB::transaction(function () use ($user, $d, $memberships, $supervision) {
             $user->update($d);
             $this->syncMemberships($user, $memberships);
+            $this->syncSupervisionScopes($user, $supervision);
         });
         $user->forgetMemberships();
+        $user->forgetSupervisionScopes();
         $after = $user->membershipLabel();
         if ($before !== $after) {
             $changes[] = 'keanggotaan: '.($before ?: 'tidak ada').' → '.($after ?: 'tidak ada');
+        }
+        $afterScope = $user->role === Role::Pegawai ? $user->supervisionLabel() : '';
+        if ($beforeScope !== $afterScope) {
+            $changes[] = 'lingkup pengawasan: '.($beforeScope ?: 'tidak ada').' → '.($afterScope ?: 'tidak ada');
         }
         Activity::log(null, 'user_updated', "Akun {$user->email} diperbarui".($changes ? ': '.implode('; ', $changes) : '').'.', true);
         // UA-5: tahap yang masih dipegang orang ini di tim yang tidak lagi ia ikuti perlu dialihkan.
@@ -142,6 +167,11 @@ class UserController extends Controller
             'memberships' => 'array|max:10',
             'memberships.*.team_id' => 'required|distinct|exists:teams,id',
             'memberships.*.role' => ['required', Rule::in(array_keys(TeamMembership::ROLES))],
+            'supervision_mode' => 'nullable|in:none,all,custom',
+            'supervision_bidangs' => 'array',
+            'supervision_bidangs.*' => 'string|max:60',
+            'supervision_team_ids' => 'array',
+            'supervision_team_ids.*' => 'integer|exists:teams,id',
             'is_active' => 'boolean',
             'password' => 'nullable|string|min:8',
         ], ['opd_id.required_if' => 'Pilih OPD untuk operator.', 'memberships.*.team_id.distinct' => 'Tim yang sama dipilih dua kali.']);
@@ -151,8 +181,15 @@ class UserController extends Controller
         if ($role === Role::Superadmin && ($d['is_active'] ?? true) && User::where('role', 'superadmin')->where('is_active', true)->where('id', '!=', $user?->id)->count() >= 2) {
             throw ValidationException::withMessages(['role' => 'Superadmin aktif paling banyak 2 akun.']);
         }
-        // Keanggotaan tim hanya untuk pegawai dinas; jenis akun lain bekerja lewat perannya sendiri.
+        // Keanggotaan tim dan lingkup pengawasan hanya untuk pegawai dinas.
         $d['memberships'] = $role === Role::Pegawai ? array_values($d['memberships'] ?? []) : [];
+        $mode = $role === Role::Pegawai ? ($d['supervision_mode'] ?? 'none') : 'none';
+        $d['supervision'] = [
+            'mode' => $mode,
+            'bidangs' => $mode === 'custom' ? array_values(array_unique(array_filter(array_map('trim', $d['supervision_bidangs'] ?? [])))) : [],
+            'team_ids' => $mode === 'custom' ? array_values(array_unique(array_map('intval', $d['supervision_team_ids'] ?? []))) : [],
+        ];
+        unset($d['supervision_mode'], $d['supervision_bidangs'], $d['supervision_team_ids']);
         if ($role !== Role::Opd) {
             $d['opd_id'] = null;
         }
@@ -177,5 +214,25 @@ class UserController extends Controller
             $keep[] = $m->id;
         }
         TeamMembership::where('user_id', $u->id)->whereNotIn('id', $keep ?: [0])->delete();
+    }
+
+    /** Samakan baris supervision_scopes dengan pilihan formulir akun. */
+    private function syncSupervisionScopes(User $u, array $cfg): void
+    {
+        SupervisionScope::where('user_id', $u->id)->delete();
+        if (($cfg['mode'] ?? 'none') === 'all') {
+            SupervisionScope::create(['user_id' => $u->id, 'all_teams' => true]);
+
+            return;
+        }
+        if (($cfg['mode'] ?? 'none') !== 'custom') {
+            return;
+        }
+        foreach ($cfg['bidangs'] ?? [] as $bidang) {
+            SupervisionScope::create(['user_id' => $u->id, 'bidang' => $bidang]);
+        }
+        foreach ($cfg['team_ids'] ?? [] as $teamId) {
+            SupervisionScope::create(['user_id' => $u->id, 'team_id' => $teamId]);
+        }
     }
 }

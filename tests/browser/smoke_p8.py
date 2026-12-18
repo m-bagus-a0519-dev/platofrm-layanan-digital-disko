@@ -4,13 +4,16 @@ import asyncio, json, sys
 from common import *
 
 USERS = ['opd.dinkes@spbe.test', 'opd.bkd@spbe.test', 'verifikasi@spbe.test', 'uji.beban@spbe.test',
-         'koordinator.infra@spbe.test', 'adminweb@spbe.test', 'pimpinan@spbe.test', 'superadmin@spbe.test']
+         'koordinator.infra@spbe.test', 'kabid.tik@spbe.test', 'kabid.spbe@spbe.test',
+         'adminweb@spbe.test', 'pimpinan@spbe.test', 'superadmin@spbe.test']
 COMMON = ['/beranda', '/permohonan', '/notifikasi', '/pemberitahuan', '/layanan']
 EXTRA = {
     'adminweb@spbe.test': ['/penyusun', '/paket', '/tim'],
     'superadmin@spbe.test': ['/admin/pengguna', '/admin/sakelar', '/admin/audit', '/admin/identitas', '/tim', '/paket', '/penyusun'],
     'koordinator.infra@spbe.test': ['/paket', '/tim'],
-    'pimpinan@spbe.test': ['/tim'],
+    'kabid.tik@spbe.test': ['/paket', '/tim'],
+    'kabid.spbe@spbe.test': ['/paket', '/tim'],
+    'pimpinan@spbe.test': ['/tim', '/paket'],
 }
 REQ = [r[0] for r in q('select id from service_requests order by id')]
 VERS = q("select service_id, id from service_versions where status='draft' limit 1") or q("select service_id, id from service_versions limit 1")

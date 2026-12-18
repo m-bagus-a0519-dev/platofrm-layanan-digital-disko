@@ -55,9 +55,52 @@ class Access
         return $u->role === Role::Opd && $u->opd_id === $r->opd_id;
     }
 
-    public static function canInquire(User $u): bool
+    /**
+     * Menegur/bertanya ke tim: Pimpinan dan Superadmin ke semua tim; pegawai hanya ke tim dalam lingkup pengawasan
+     * atau tim yang ia koordinasikan. Tanpa target = cek apakah punya hak menegur secara umum.
+     */
+    public static function canInquire(User $u, ServiceRequest|int|null $target = null): bool
     {
-        return $u->hasRole(Role::Pimpinan, Role::Superadmin) || $u->isCoordinator();
+        if ($u->hasRole(Role::Pimpinan, Role::Superadmin)) {
+            return true;
+        }
+        if ($u->role !== Role::Pegawai || ! $u->is_active) {
+            return false;
+        }
+        if ($target === null) {
+            return $u->isCoordinator() || $u->isSupervisor();
+        }
+        if ($u->hasAllTeamSupervision()) {
+            return true;
+        }
+        $allowed = $u->inquirableTeamIds();
+        if (! $allowed) {
+            return false;
+        }
+        if (is_int($target)) {
+            return in_array($target, $allowed, true);
+        }
+
+        $stageTeamIds = $target->relationLoaded('stages')
+            ? $target->stages->pluck('team_id')->unique()->all()
+            : $target->stages()->distinct()->pluck('team_id')->all();
+
+        return array_intersect($stageTeamIds, $allowed) !== [];
+    }
+
+    /** Daftar tim pada satu permohonan yang boleh ditegur/ditanyai oleh pengguna. */
+    public static function inquirableTeamsFor(User $u, ServiceRequest $r): array
+    {
+        if (! self::canInquire($u)) {
+            return [];
+        }
+        $teams = $r->stages->pluck('team')->filter()->unique('id');
+        if (! $u->hasRole(Role::Pimpinan, Role::Superadmin) && ! $u->hasAllTeamSupervision()) {
+            $allowed = $u->inquirableTeamIds();
+            $teams = $teams->filter(fn ($t) => in_array($t->id, $allowed, true));
+        }
+
+        return $teams->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()->all();
     }
 
     /**
@@ -77,10 +120,10 @@ class Access
         return $managers->isEmpty() || $managers->contains($u->id);
     }
 
-    /** Melihat paket (tanpa mengubah): semua peran internal yang menyusun atau mengerjakan layanan. */
+    /** Melihat paket (tanpa mengubah): semua peran internal yang menyusun, mengerjakan, atau mengawasi timnya. */
     public static function canViewPackage(User $u, Package $p): bool
     {
-        return $u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan) || in_array($p->team_id, $u->teamScopeIds(), true);
+        return $u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan) || in_array($p->team_id, $u->visibleTeamIds(), true);
     }
 
     public static function canBuildServices(User $u): bool
@@ -102,10 +145,10 @@ class Access
         }
         $items[] = ['key' => 'permohonan', 'label' => $u->isWorker() ? 'Antrean kerja' : 'Permohonan', 'href' => '/permohonan', 'icon' => 'inbox'];
         $items[] = ['key' => 'pemberitahuan', 'label' => 'Pemberitahuan ke OPD', 'href' => '/pemberitahuan', 'icon' => 'megaphone'];
-        if ($u->hasRole(Role::AdminWeb, Role::Superadmin) || $u->teamScopeIds()) {
+        if ($u->hasRole(Role::AdminWeb, Role::Superadmin, Role::Pimpinan) || $u->visibleTeamIds() || $u->isSupervisor()) {
             $items[] = ['key' => 'paket', 'label' => 'Tugas tim', 'href' => '/paket', 'icon' => 'package', 'group' => 'Katalog'];
         }
-        if ($u->hasRole(Role::AdminWeb, Role::Superadmin, Role::Pimpinan) || $u->isCoordinator()) {
+        if ($u->hasRole(Role::AdminWeb, Role::Superadmin, Role::Pimpinan) || $u->isCoordinator() || $u->isSupervisor()) {
             $items[] = ['key' => 'tim', 'label' => 'Tim dan sub-tim', 'href' => '/tim', 'icon' => 'users', 'group' => 'Katalog'];
         }
         if (self::canBuildServices($u)) {

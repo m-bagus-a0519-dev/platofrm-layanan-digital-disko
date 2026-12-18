@@ -70,4 +70,10 @@ class Team extends Model
     {
         return $this->parent ? $this->parent->name.' · '.$this->name : $this->name;
     }
+
+    /** Bidang efektif: sub-tim selalu mewarisi bidang tim induknya. */
+    public function effectiveBidang(): ?string
+    {
+        return $this->parent_id ? $this->parent?->bidang : $this->bidang;
+    }
 }

@@ -24,7 +24,14 @@ class RequestController extends Controller
     {
         $u = $request->user();
         $q = ServiceRequest::visibleTo($u)->with(['service', 'opd', 'phases', 'stages.team', 'version']);
-        $tab = $request->input('tab', $u->role === Role::Opd ? 'semua' : 'tindakan');
+        $defaultTab = match (true) {
+            $u->role === Role::Opd => 'semua',
+            $u->isWorker() => 'tindakan',
+            $u->isSupervisor() => 'pengawasan',
+            $u->isCoordinator() => 'tim',
+            default => 'tindakan',
+        };
+        $tab = $request->input('tab', $defaultTab);
         if ($tab === 'tindakan') {
             if ($u->isWorker()) {
                 // Gabungan semua keanggotaan: tahap verifikasi (bila anggota Tim Verifikasi) dan tahap unit tempat ia anggota.
@@ -33,6 +40,18 @@ class RequestController extends Controller
                 $q->whereHas('cards', fn ($c) => $c->where('kind', 'request')->where('status', 'open'));
             } else {
                 $q->whereNotIn('status', ServiceRequest::CLOSED);
+            }
+        } elseif ($tab === 'tim') {
+            $scopeIds = $u->teamScopeIds();
+            $q->whereNotIn('status', ServiceRequest::CLOSED)
+                ->whereHas('stages', fn ($s) => $s->whereIn('team_id', $scopeIds ?: [0])
+                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $scopeIds ?: [0])));
+        } elseif ($tab === 'pengawasan') {
+            $q->whereNotIn('status', ServiceRequest::CLOSED);
+            if (! $u->hasAllTeamSupervision()) {
+                $supIds = $u->supervisedTeamIds();
+                $q->whereHas('stages', fn ($s) => $s->whereIn('team_id', $supIds ?: [0])
+                    ->orWhereHas('parts', fn ($p) => $p->whereIn('team_id', $supIds ?: [0])));
             }
         } elseif ($tab === 'berjalan') {
             $q->whereNotIn('status', ServiceRequest::CLOSED);

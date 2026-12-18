@@ -2,6 +2,18 @@
 
 Catatan singkat setiap perubahan yang terlihat pengguna atau memengaruhi cara kerja aplikasi. Urutan terbaru di atas.
 
+## 2026-12-18 — Lingkup pengawasan dan peran ganda (`docs/13`)
+
+**Di mana:** halaman Tim (`/tim`), Akun pengguna (`/admin/pengguna`), Beranda internal (`/beranda`), Daftar permohonan (`/permohonan`), dan Detail permohonan (`/permohonan/{id}`).
+
+- **Bidang pada tim:** kolom `teams.bidang` (diisi di halaman Tim untuk tim utama; sub-tim otomatis mewarisi bidang induknya) serta filter per bidang di `/tim`.
+- **Lingkup pengawasan (`supervision_scopes`):** kemampuan tambahan untuk akun Pegawai (Tidak ada / Semua tim / per bidang dan/atau per tim beserta sub-timnya), diatur di formulir Akun pengguna oleh admin website atau superadmin dan tercatat di jejak audit.
+- **Aturan hak gabungan:** melihat permohonan memakai gabungan keanggotaan dan lingkup pengawasan; menegur/bertanya (`Access::canInquire`) hanya ke tim dalam lingkup pengawasan atau koordinasi; hak koordinator (tunjuk orang, lewati bagian/langkah opsional) tetap hanya di tim yang ia koordinasikan; pengawasan tidak memberi hak mengerjakan tahap atau mengelola portal.
+- **Akun contoh baru:** `kabid.tik@spbe.test` (koordinator KIUF + lingkup bidang TIK) dan `kabid.spbe@spbe.test` (koordinator PSE + lingkup semua tim).
+- **Tampilan minimum:** bagian Pengawasan di beranda internal (label lingkup, permohonan lama tidak bergerak + tombol Tegur, pertanyaan/teguran belum dijawab, beban per tim dengan penanda "Tim Anda" di urutan teratas, serta filter Pekerjaan saya / Pengawasan bagi peran ganda), tab daftar permohonan (*Pekerjaan saya* / *Tim saya* / *Lingkup pengawasan*), dan pita "Anda melihat sebagai pengawas" di detail permohonan.
+
+**Berkas:** `app/Models/SupervisionScope.php`, `app/Support/SupervisionDashboard.php`, `app/Support/Access.php`, `components/admin/SupervisionScopeFields.tsx`, `components/dashboard/SupervisionSection.tsx`, `tests/Feature/SupervisionScopeTest.php`.
+
 ## 2026-12-16 — U4: penyusun layanan lima langkah (gambar alur)
 
 **Di mana:** `/penyusun` (Layanan baru) dan `/penyusun/{layanan}/versi/{versi}` untuk layanan baru.

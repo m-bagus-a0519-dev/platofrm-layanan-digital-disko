@@ -18,10 +18,21 @@ class TeamController extends Controller
     public function index(Request $request)
     {
         $u = $request->user();
-        abort_unless($u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan) || $u->isCoordinator(), 403);
-        $teams = Team::with(['children.members', 'children.packages', 'members', 'packages'])->whereNull('parent_id')->orderByRaw("kind = 'verifikasi' desc")->orderBy('name')->get();
+        abort_unless($u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan) || $u->isCoordinator() || $u->isSupervisor(), 403);
+        $seeAll = $u->hasRole(Role::Superadmin, Role::AdminWeb, Role::Pimpinan) || $u->hasAllTeamSupervision();
+        $visibleIds = $seeAll ? [] : $u->visibleTeamIds();
+
+        $teams = Team::with(['children.members', 'children.packages', 'children.parent', 'members', 'packages'])
+            ->whereNull('parent_id')
+            ->when(! $seeAll, fn ($q) => $q->where(fn ($w) => $w->whereIn('id', $visibleIds ?: [0])
+                ->orWhereHas('children', fn ($c) => $c->whereIn('id', $visibleIds ?: [0]))))
+            ->orderByRaw("kind = 'verifikasi' desc")
+            ->orderBy('name')
+            ->get();
+
         $row = fn (Team $t) => [
-            'id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'kind' => $t->kind, 'color' => $t->color, 'description' => $t->description,
+            'id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'kind' => $t->kind, 'bidang' => $t->effectiveBidang(),
+            'color' => $t->color, 'description' => $t->description,
             'parent_id' => $t->parent_id, 'sk_number' => $t->sk_number, 'sk_date' => $t->sk_date?->toDateString(),
             'members' => $t->members->sortBy(fn ($m) => [$m->pivot->role === 'koordinator' ? 0 : 1, $m->name])
                 ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'active' => $m->is_active, 'role' => $m->pivot->role, 'is_package_manager' => (bool) $m->pivot->is_package_manager])->values(),
@@ -29,8 +40,15 @@ class TeamController extends Controller
             'can_assign_managers' => self::canAssignManagers($u, $t),
         ];
 
+        $bidangs = $teams->pluck('bidang')->filter()->unique()->sort()->values();
+
         return Inertia::render('Teams/Index', [
-            'teams' => $teams->map(fn ($t) => $row($t) + ['children' => $t->children->sortBy('name')->map($row)->values()])->values(),
+            'teams' => $teams->map(fn ($t) => $row($t) + [
+                'children' => $t->children
+                    ->when(! $seeAll && ! in_array($t->id, $visibleIds, true), fn ($c) => $c->whereIn('id', $visibleIds))
+                    ->sortBy('name')->map($row)->values(),
+            ])->values(),
+            'bidangs' => $bidangs,
             'canManage' => $u->hasRole(Role::Superadmin, Role::AdminWeb),
         ]);
     }
@@ -80,14 +98,21 @@ class TeamController extends Controller
         $d = $request->validate([
             'code' => ['required', 'alpha_dash', 'max:30', Rule::unique('teams', 'code')->ignore($team?->id)],
             'name' => 'required|string|max:200',
+            'bidang' => 'nullable|string|max:60',
             'description' => 'nullable|string|max:1000',
             'color' => 'required|in:sky,violet,amber,emerald,teal,rose,indigo,slate',
             'parent_id' => 'nullable|exists:teams,id',
             'sk_number' => 'nullable|string|max:120',
             'sk_date' => 'nullable|date',
         ]);
-        if (! empty($d['parent_id']) && Team::find($d['parent_id'])->parent_id) {
-            abort(422, 'Sub-tim hanya satu tingkat.');
+        if (! empty($d['parent_id'])) {
+            if (Team::find($d['parent_id'])->parent_id) {
+                abort(422, 'Sub-tim hanya satu tingkat.');
+            }
+            // Sub-tim selalu mewarisi bidang induknya.
+            $d['bidang'] = null;
+        } else {
+            $d['bidang'] = isset($d['bidang']) && trim($d['bidang']) !== '' ? trim($d['bidang']) : null;
         }
         $d['code'] = strtoupper($d['code']);
 

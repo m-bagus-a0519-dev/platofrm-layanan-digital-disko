@@ -1,7 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
 import { AlertTriangle, CalendarClock, ClipboardList, Hourglass, MessageSquareWarning, Timer } from 'lucide-react';
+import { useState } from 'react';
 import { CoordinationCard, type CoordTeam } from '@/components/dashboard/CoordinationCard';
 import { StageItem, type StageRow } from '@/components/dashboard/StageItem';
+import { SupervisionSection, type SupervisionData } from '@/components/dashboard/SupervisionSection';
 import { RequestRow } from '@/components/RequestRow';
 import { Card, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/misc';
@@ -18,6 +20,7 @@ interface Props {
     teamLoad: { name: string; code: string; color: string; active: number; waiting: number }[];
     stalled: RequestSummary[]; recent: RequestSummary[]; stalledDays: number;
     coordination: CoordTeam[];
+    supervision?: SupervisionData | null;
     inquiries: { id: number; kind: string; message: string; from: string; team?: string; request: { id: number; ticket_no: string; title: string }; created_at: string }[];
 }
 
@@ -27,50 +30,71 @@ const greet = () => {
     return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
 };
 
-export default function InternalDashboard({ stats, queue, upcoming, waitingOpd = [], teamLoad, stalled, recent, inquiries, stalledDays, coordination = [] }: Props) {
+export default function InternalDashboard({ stats, queue, upcoming, waitingOpd = [], teamLoad, stalled, recent, inquiries, stalledDays, coordination = [], supervision = null }: Props) {
     const { user } = usePage<SharedProps>().props.auth!;
-    // Satu beranda untuk semua keanggotaan: antrean kerja bila anggota tim, pemantauan bila koordinator.
+    const [focus, setFocus] = useState<'all' | 'work' | 'supervision'>('all');
+    // Satu beranda untuk semua keanggotaan: antrean kerja bila anggota tim, pengawasan bila punya lingkup/pimpinan.
     const worker = user.can.work;
-    const leader = ['pimpinan', 'superadmin', 'admin_web'].includes(user.role);
+    const coordinator = user.can.coordinate;
+    const leader = ['superadmin', 'admin_web'].includes(user.role);
     const multiTeam = user.teams.filter((t) => t.role === 'anggota').length > 1;
     const maxLoad = Math.max(1, ...teamLoad.map((t) => t.active + t.waiting));
-    const myInquiries = worker ? inquiries : [];
-    const todo = myInquiries.length + (worker ? queue.length : 0);
+    const teamInquiries = worker || coordinator ? inquiries : [];
+    const todo = teamInquiries.length + (worker ? queue.length : 0);
+    const hasBoth = (worker || coordinator) && !!supervision;
+    const showWork = focus !== 'supervision';
+    const showSup = focus !== 'work';
 
     return (
         <AppLayout title="Beranda" active="beranda">
-            {/* UA-8: pegawai tanpa keanggotaan tim diberi penjelasan, bukan beranda kosong. */}
-            {user.role === 'pegawai' && !user.teams.length && (
+            {/* UA-8: pegawai tanpa keanggotaan tim dan tanpa lingkup pengawasan diberi penjelasan. */}
+            {user.role === 'pegawai' && !user.teams.length && !user.can.supervise && (
                 <div className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
                     Anda belum tergabung dalam tim mana pun, jadi belum ada tugas atau pantauan. Minta admin website menambahkan keanggotaan tim Anda.
                 </div>
             )}
-            {/* Keputusan UI/UX 16 Des (docs/07): yang perlu dikerjakan dulu, lalu yang ditunggu, lalu informasi. */}
-            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            {/* Keputusan UI/UX 16 Des (docs/07) & docs/13: pekerjaan sendiri dulu, lalu pengawasan, lalu informasi. */}
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <p className="text-sm text-slate-500">{greet()}, {firstName(user.name)}</p>
                     <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                        {todo === 0 ? 'Tidak ada yang perlu Anda kerjakan sekarang' : `${todo} hal perlu Anda kerjakan`}
+                        {!worker && !coordinator && supervision
+                            ? `Pengawasan · ${supervision.label}`
+                            : todo === 0
+                                ? 'Tidak ada yang perlu Anda kerjakan sekarang'
+                                : `${todo} hal perlu Anda kerjakan`}
                     </h1>
                 </div>
-                <p className="flex flex-wrap gap-x-3 text-sm text-slate-500">
-                    {[
-                        ['di Tim Verifikasi', stats.verifikasi, '/permohonan?tab=semua&status=verifikasi'],
-                        ['dikerjakan tim', stats.diproses, '/permohonan?tab=semua&status=diproses'],
-                        ['menunggu OPD', stats.jeda, '/permohonan?tab=semua&status=menunggu_opd'],
-                        ['selesai', stats.selesai, '/permohonan?tab=selesai'],
-                    ].map(([label, value, href]) => (
-                        <Link key={label as string} href={href as string} className="hover:text-brand-700 hover:underline"><b className="font-semibold tabular-nums text-slate-700">{value}</b> {label}</Link>
-                    ))}
-                </p>
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                    {hasBoth && (
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+                            {([['all', 'Semua'], ['work', 'Pekerjaan saya'], ['supervision', 'Pengawasan']] as const).map(([v, lbl]) => (
+                                <button key={v} type="button" onClick={() => setFocus(v)}
+                                    className={cn('rounded-md px-2.5 py-1 transition', focus === v ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900')}>
+                                    {lbl}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    <p className="flex flex-wrap gap-x-3 text-sm text-slate-500">
+                        {[
+                            ['di Tim Verifikasi', stats.verifikasi, '/permohonan?tab=semua&status=verifikasi'],
+                            ['dikerjakan tim', stats.diproses, '/permohonan?tab=semua&status=diproses'],
+                            ['menunggu OPD', stats.jeda, '/permohonan?tab=semua&status=menunggu_opd'],
+                            ['selesai', stats.selesai, '/permohonan?tab=selesai'],
+                        ].map(([label, value, href]) => (
+                            <Link key={label as string} href={href as string} className="hover:text-brand-700 hover:underline"><b className="font-semibold tabular-nums text-slate-700">{value}</b> {label}</Link>
+                        ))}
+                    </p>
+                </div>
             </div>
 
-            {(todo > 0 || worker) && (
+            {showWork && (todo > 0 || worker) && (
                 <Card className="mb-6 ring-brand-200">
                     <CardHeader title="Perlu tindakan Anda" description="Urut dari yang paling mendesak." />
                     {todo ? (
                         <ul className="divide-y divide-slate-100 border-t border-slate-100">
-                            {myInquiries.map((q) => (
+                            {teamInquiries.map((q) => (
                                 <TodoRow key={`q${q.id}`} href={`/permohonan/${q.request.id}`} tag={q.kind === 'teguran' ? 'Teguran pimpinan' : 'Pertanyaan pimpinan'} tone="rose"
                                     title={`${q.request.ticket_no} — ${q.request.title}`} sub={`${q.from}: "${q.message}"`} cta="Jawab" />
                             ))}
@@ -89,7 +113,9 @@ export default function InternalDashboard({ stats, queue, upcoming, waitingOpd =
                 </Card>
             )}
 
-            {worker && (
+            {showSup && supervision && <SupervisionSection data={supervision} stalledDays={stalledDays} />}
+
+            {showWork && worker && (
                 <div className="mb-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 xl:grid-cols-3">
                     <Card>
                         <CardHeader title={<span className="flex items-center gap-2"><Hourglass className="size-4 text-amber-500" /> Menunggu OPD</span>} />
@@ -140,7 +166,7 @@ export default function InternalDashboard({ stats, queue, upcoming, waitingOpd =
                 </div>
 
                 <div className="space-y-6">
-                    {!worker && inquiries.length > 0 && (
+                    {!worker && !supervision && inquiries.length > 0 && (
                         <Card className="ring-amber-200">
                             <CardHeader title={<span className="flex items-center gap-2"><MessageSquareWarning className="size-4 text-amber-600" /> Pertanyaan pimpinan</span>} description={user.role === 'pimpinan' ? 'Pertanyaan Anda yang belum dijawab.' : 'Menunggu jawaban tim Anda.'} />
                             <ul className="divide-y divide-slate-100 border-t border-slate-100">
@@ -157,7 +183,7 @@ export default function InternalDashboard({ stats, queue, upcoming, waitingOpd =
                             </ul>
                         </Card>
                     )}
-                    {!worker && <Card>
+                    {!worker && !supervision && <Card>
                         <CardHeader title={<span className="flex items-center gap-2"><Timer className="size-4 text-rose-500" /> Lama tidak bergerak</span>} description={`Tidak ada perubahan lebih dari ${stalledDays} hari. Ambang SLA resmi menunggu regulasi.`} />
                         {stalled.length ? (
                             <ul className="divide-y divide-slate-100 border-t border-slate-100">

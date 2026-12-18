@@ -11,6 +11,7 @@ use App\Models\ServiceRequest;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\RequestPresenter;
+use App\Support\SupervisionDashboard;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -100,6 +101,8 @@ class DashboardController extends Controller
 
         $counts = (clone $visible)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
 
+        $supervision = SupervisionDashboard::for($u, $loadByTeam);
+
         return Inertia::render('Dashboard/Internal', [
             'stats' => [
                 // B-1: perbaikan berkas menunggu OPD, bukan antrean Tim Verifikasi.
@@ -116,7 +119,9 @@ class DashboardController extends Controller
             'stalled' => $stalled->map(fn ($r) => RequestPresenter::summary($r))->values(),
             'recent' => (clone $visible)->with($with)->latest('updated_at')->limit(6)->get()->map(fn ($r) => RequestPresenter::summary($r))->values(),
             'inquiries' => $inquiries,
-            'coordination' => $this->coordination($u),
+            // Bila punya lingkup pengawasan, pantauan koordinator digabung ke bagian Pengawasan (timnya ditandai "Tim Anda", tidak ganda).
+            'coordination' => $supervision ? [] : $this->coordination($u),
+            'supervision' => $supervision,
             'stalledDays' => config('workflow.stalled_days'),
         ]);
     }
