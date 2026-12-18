@@ -88,21 +88,24 @@ export function PwaStatusBars({ authenticated }: { authenticated: boolean }) {
                 </div>
             )}
 
-            {/* Peringatan mengambang ramping (1 baris): Notifikasi diblokir */}
+            {/* Peringatan mengambang ramping: Notifikasi diblokir */}
             {showBlocked && (
                 <div
                     role="alert"
                     data-notif-blocked-banner
-                    className="fixed inset-x-3 top-[62px] z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs text-[#8A1F1F] shadow-lift backdrop-blur md:inset-x-auto md:right-5 md:top-[72px] md:w-auto"
+                    className="fixed inset-x-3 top-[62px] z-40 mx-auto flex max-w-md items-center gap-2.5 rounded-2xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs text-[#8A1F1F] shadow-lift backdrop-blur md:inset-x-auto md:right-5 md:top-[72px] md:max-w-sm"
                 >
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#FDECEC]">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FDECEC]">
                         <BellOff className="size-3.5 text-[#8A1F1F]" />
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">Notifikasi diblokir</span>
+                    <div className="min-w-0 flex-1 leading-tight">
+                        <p className="font-bold">Notifikasi diblokir</p>
+                        <p className="mt-0.5 truncate text-[11px] text-[#8A1F1F]/80">Aktifkan untuk memantau progres permohonan Anda</p>
+                    </div>
                     <button
                         type="button"
                         onClick={() => setUnblockOpen(true)}
-                        className="shrink-0 rounded-lg bg-[#8A1F1F] px-2.5 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                        className="shrink-0 rounded-lg bg-[#8A1F1F] px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90"
                     >
                         Aktifkan
                     </button>
