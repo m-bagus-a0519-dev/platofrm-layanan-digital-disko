@@ -37,13 +37,26 @@ yang bisa diubah, tombol kirim.
 - Terpasang terdeteksi: `matchMedia('(display-mode: standalone)')`, `navigator.standalone` (iOS), event `appinstalled`
   → semua ajakan berhenti permanen di perangkat itu (`localStorage`).
 - Desktop: hanya tombol di menu Akun (tidak ada lembar ajakan).
+- **Pita pasang tetap** di atas setiap halaman setelah login, di semua peramban HP yang belum memasang (Safari, Chrome,
+  Samsung Internet, Firefox): "Pasang aplikasi untuk memantau permohonan Anda. Tanpa dipasang, Anda tidak mendapat
+  pemberitahuan saat tim meminta data atau hasil akhir terbit." + tombol **Pasang sekarang** (perilaku sama dengan
+  `install()`). iOS: "Di iPhone, notifikasi hanya bisa diterima bila Layanan SPBE dipasang ke layar utama." Hanya bisa
+  disembunyikan untuk sesi itu. Tidak tampil di mode terpasang dan di desktop.
 
 ## 3. Izin notifikasi (dua tahap, intens)
 
 - Kartu **"Aktifkan notifikasi"** di beranda **setiap kunjungan** sampai `Notification.permission === 'granted'` dan
   langganan push tersimpan.
 - Kotak izin bawaan hanya dipanggil **setelah tombol kartu diketuk** (menghindari kotak senyap Chrome).
-- `denied` → kartu berganti panduan membuka blokir (gembok/Info situs → Notifikasi → Izinkan) + tombol periksa ulang.
+- **Bedakan status**:
+  - `default` (kotak izin ditutup/diabaikan) → kartu ajakan **terus muncul** di semua titik pengecekan; tiap ketukan
+    memanggil `Notification.requestPermission()` lagi. Bila kotak tidak muncul (Chrome menahan setelah ±3 kali diabaikan,
+    status tetap `default`; deteksi: janji selesai < 300 ms tanpa perubahan status) → langsung tampilkan panduan
+    mengaktifkan lewat ikon gembok.
+  - `denied` (pengguna memilih Blokir) → **pita peringatan tetap di atas setiap halaman**: "Notifikasi diblokir. Anda
+    tidak akan tahu saat tim meminta data atau hasil akhir terbit." + tombol **Cara mengaktifkan** (panduan per peramban:
+    Chrome Android, Samsung Internet, Safari/iOS Pengaturan → Notifikasi → Layanan SPBE, Chrome desktop). Hanya bisa
+    disembunyikan untuk sesi itu; tombol "Saya sudah mengizinkan" memeriksa ulang.
 - iOS: kartu di Safari berbunyi "Pasang dulu ke layar utama untuk menerima notifikasi"; permintaan izin hanya di mode
   terpasang (iOS 16.4+).
 - **Titik pengecekan** (selain beranda setiap kunjungan): layar sukses setelah **mengajukan permohonan**, setelah mengirim
@@ -137,7 +150,7 @@ iPhone Safari (iOS 16.4+), WhatsApp in-app browser.
   menghapus), email cadangan hanya terkirim bila tidak ada langganan push aktif, isi push tanpa data sensitif, batas tertahan per langkah, perkiraan dengan sampel kurang → tanpa tanggal,
   perangkat dikeluarkan → sesi tidak berlaku.
 - Peramban (`tests/browser/smoke_p8.py` + skrip baru `pwa_hp.py`, viewport 390×844): tidak melebar, navigasi bawah tampil
-  per peran, lembar ajakan pasang muncul lagi setelah muat ulang sesi baru, kartu notifikasi tampil saat izin `default`.
+  per peran, lembar ajakan pasang muncul lagi setelah muat ulang sesi baru, kartu notifikasi tampil saat izin `default`, pita peringatan tampil saat izin `denied` (izin disimulasikan lewat konteks Playwright), pita pasang tampil di HP non-standalone dan tidak di desktop.
 
 ## Pesan pembuka sesi
 
