@@ -7,6 +7,7 @@ use App\Models\Attachment;
 use App\Models\Result;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
@@ -26,9 +27,14 @@ class RequestExport
         $data['cards'] = collect($data['cards'])->map(fn ($c) => ['components' => collect($c['components'])
             ->map(fn ($comp) => ! empty($comp['secret']) ? ['value' => null, 'hidden' => 'restricted'] + $comp : $comp)->all()] + $c)->all();
         $isOpd = $u->role === Role::Opd;
-        $zipPath = tempnam(sys_get_temp_dir(), 'ekspor');
+        // Simpan ZIP sementara di storage aplikasi (bukan tempnam/sys_get_temp_dir yang memicu notice di Windows/PHP 8.5).
+        $dir = storage_path('app/tmp');
+        File::ensureDirectoryExists($dir);
+        $zipPath = $dir.DIRECTORY_SEPARATOR.'ekspor-'.$r->id.'-'.Str::random(12).'.zip';
         $zip = new ZipArchive;
-        $zip->open($zipPath, ZipArchive::OVERWRITE);
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new \RuntimeException('Gagal membuat berkas ekspor sementara.');
+        }
 
         // Lampiran: nama berkas diberi nomor urut agar tidak bentrok dan urut sesuai kartu.
         $files = [];
