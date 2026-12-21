@@ -73,7 +73,12 @@ if not exist "public\build\manifest.json" (
 call php artisan optimize:clear >nul
 
 echo.
-echo  Web berjalan di http://127.0.0.1:8000
+echo  Web berjalan di:
+echo    - Komputer ini : http://127.0.0.1:8000
+for /f "tokens=2 delims=:" %%I in ('ipconfig ^| findstr /i "IPv4" 2^>nul') do (
+    for /f "tokens=*" %%J in ("%%I") do echo    - Jaringan LAN : http://%%J:8000
+)
+echo  Catatan: jika akses dari HP terblokir, izinkan port 8000 di Windows Firewall.
 echo  Login cepat akun demo tersedia di halaman login ^(password: password^).
 echo  Reset data demo: php artisan migrate:fresh --seed lalu php artisan portal:migrasi-tugas-tim
 echo  Tutup jendela ini atau tekan Ctrl+C untuk berhenti.
@@ -84,5 +89,5 @@ start "" /b cmd /c "ping -n 3 127.0.0.1 >nul & start "" http://127.0.0.1:8000"
 
 rem Batas unggah 25 MB untuk server lokal (lihat config\php\portal.ini); tanda ; di depan mempertahankan pengaturan PHP bawaan.
 set "PHP_INI_SCAN_DIR=;%~dp0config\php"
-call php artisan serve --host=127.0.0.1 --port=8000 --no-reload
+call php artisan serve --host=0.0.0.0 --port=8000 --no-reload
 pause
