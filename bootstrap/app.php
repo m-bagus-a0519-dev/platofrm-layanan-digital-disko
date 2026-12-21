@@ -12,6 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Percayai header proxy (Cloudflare Tunnel / reverse proxy) agar skema HTTPS & host terbaca benar untuk aset Vite dan PWA.
+        $middleware->trustProxies(at: '*');
         $middleware->web(append: [\App\Http\Middleware\SecureSession::class, \App\Http\Middleware\HandleInertiaRequests::class]);
         $middleware->alias(['role' => \App\Http\Middleware\EnsureRole::class, 'feature' => \App\Http\Middleware\EnsureFeature::class]);
         $middleware->redirectUsersTo('/beranda');
